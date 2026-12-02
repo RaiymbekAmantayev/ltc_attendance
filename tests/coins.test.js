@@ -62,7 +62,7 @@ test('Final Test: 60–80 % → +10, от 80 % → +20, ниже 60 % → 0 (п�
   assert.deepEqual(h.mock.state.coins, { 3102: '10', 3103: '24' });
 });
 
-test('Progress Test, Revise&Check, File Test NEF и Quick Test NEF — по тем же порогам; Entry test коинов не даёт', async () => {
+test('Progress Test, Revise&Check, File Test NEF и Quick Test NEF — по тем же порогам; Entry test и Go Getter коинов не дают', async () => {
   const daily = { 13: 0, 9: 0, 10: 0 };
   const one = async (personal, scores) => {
     h.mock.reset(); await h.db.query('DELETE FROM submissions');
@@ -86,6 +86,8 @@ test('Progress Test, Revise&Check, File Test NEF и Quick Test NEF — по те
   assert.equal(await one({ categoryId: 2, testTypeId: 2 }, { 3: 15, 4: 14, 5: 0 }), null);                                    // 29/50 = 58 %
   // Entry test — без коинов
   assert.equal(await one({ categoryId: 6, testTypeId: 111 }, { 3: 25, 4: 25 }), null);
+  // Go Getter · Check Yourself — без коинов даже на максимум
+  assert.equal(await one({ categoryId: 51, testTypeId: 154 }, { 4: 10, 3: 10, 22: 5 }), null);
 });
 
 test('сбой записи коинов → «частично», досылка начисляет один раз', async () => {

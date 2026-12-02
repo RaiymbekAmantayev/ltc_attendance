@@ -144,6 +144,7 @@ curl -s -H "Authorization: Bearer $ATT_TOKEN" \
 | 48 | Language Test | Общий (тип 151) |
 | 49 | Mid-Year Test | Общий (тип 152) |
 | 50 | End-of-Year Test | Общий (тип 153) |
+| 51 | Go Getter | Check Yourself (тип 154) |
 
 Навыки и максимумы каждого типа — в `GET /meta` → `test_categories`.
 

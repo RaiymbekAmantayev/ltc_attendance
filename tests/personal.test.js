@@ -19,20 +19,21 @@ beforeEach(async () => { h.mock.reset(); await h.db.query('DELETE FROM submissio
 const save = (list, personal, topic = 'Unit 3') => api.request('POST', '/api/lessons',
   { tg: TG, body: { key: h.uuid(), groupId: '31', date: h.WED, topic, homework: 'Ex. 1', personal, students: list } });
 
-test('/me отдаёт 11 категорий доп. теста', async () => {
+test('/me отдаёт 12 категорий доп. теста', async () => {
   const me = (await api.request('GET', '/api/me', { tg: TG })).json;
   assert.deepEqual(me.personalTests.map(c => [c.id, c.name, c.types.length]),
     [[1, 'Progress Test', 1], [4, 'Final Test', 1], [6, 'Entry test', 6], [5, 'Revise&Check', 3], [45, 'File Test NEF', 12], [2, 'Quick Test NEF', 1],
-      [46, 'Placement Test', 1], [47, 'Quick test', 1], [48, 'Language Test', 1], [49, 'Mid-Year Test', 1], [50, 'End-of-Year Test', 1]]);
+      [46, 'Placement Test', 1], [47, 'Quick test', 1], [48, 'Language Test', 1], [49, 'Mid-Year Test', 1], [50, 'End-of-Year Test', 1], [51, 'Go Getter', 1]]);
 });
 
-test('Новые тесты «Общий» (кат. 46–50, тип 149–153) пишутся со своими навыками, Communication — №22', async () => {
+test('Тесты «Общий» (кат. 46–50, тип 149–153) и Go Getter · Check Yourself (51/154) пишутся со своими навыками, Communication — №22', async () => {
   const cases = [
     [46, 149, { 4: 20, 3: 20, 22: 10 }],
     [47, 150, { 4: 20, 3: 15 }],
     [48, 151, { 4: 15, 3: 10, 22: 5 }],
     [49, 152, { 4: 15, 3: 15, 1: 6, 22: 8, 2: 6 }],
     [50, 153, { 4: 15, 3: 15, 1: 6, 22: 8, 2: 6 }],
+    [51, 154, { 4: 10, 3: 10, 22: 5 }],
   ];
   for (const [categoryId, testTypeId, skills] of cases) {
     h.mock.reset(); await h.db.query('DELETE FROM submissions');

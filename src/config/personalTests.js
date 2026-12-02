@@ -50,6 +50,9 @@ module.exports = {
       { id: 152, name: 'Общий', skills: YEAR }] },
     { id: 50, name: 'End-of-Year Test', types: [
       { id: 153, name: 'Общий', skills: YEAR }] },
+    // Go Getter: тест Check Yourself. Коины не даёт (нет в SCORED_CATEGORIES, coins.js).
+    { id: 51, name: 'Go Getter', types: [
+      { id: 154, name: 'Check Yourself', skills: [k(4, 'Vocabulary', 10), k(3, 'Grammar', 10), k(22, 'Communication', 5)] }] },
   ],
 
   /** Результат для отчётов: сумма баллов и максимум без навыков с report: false. */
