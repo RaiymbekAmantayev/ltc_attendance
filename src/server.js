@@ -8,8 +8,9 @@ const server = app.listen(port, host, () => console.log(`LTC cabinet on ${host |
 if (process.env.BOT_DISABLED === '1') console.log('bot: отключён (BOT_DISABLED=1)');
 else startBot().catch(error => console.error('bot:', error));
 const worker = startRetryWorker();
+const gsheetCron = require('./jobs/gsheetDaily').start();       // null — Google Таблица не настроена
 
 // Аккуратная остановка: дать завершиться запросам и закрыть соединения с БД.
-const shutdown = () => { clearInterval(worker); server.close(() => pool.end().finally(() => process.exit(0))); setTimeout(() => process.exit(0), 8000).unref(); };
+const shutdown = () => { clearInterval(worker); clearInterval(gsheetCron); server.close(() => pool.end().finally(() => process.exit(0))); setTimeout(() => process.exit(0), 8000).unref(); };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

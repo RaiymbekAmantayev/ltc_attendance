@@ -13,6 +13,30 @@ if (missing.length) {
   process.exit(1);
 }
 
+/**
+ * Google Таблица для ежедневной выгрузки тестов (jobs/gsheetDaily): GSHEET_ID — id или ссылка на таблицу; сервисный аккаунт — GOOGLE_SA_FILE (путь к JSON-ключу)
+ * или GOOGLE_SA_EMAIL + GOOGLE_SA_KEY (private_key, переносы строк можно как \n). Чего-то нет — null (кнопка в админке скрыта).
+ */
+function googleSheets() {
+  const id = String(env.GSHEET_ID || '').trim().replace(/^.*\/spreadsheets\/d\/([\w-]+).*$/, '$1');
+  let email = String(env.GOOGLE_SA_EMAIL || '').trim(), privateKey = String(env.GOOGLE_SA_KEY || '').replace(/\\n/g, '\n').trim();
+  if (env.GOOGLE_SA_FILE) {
+    try {
+      const key = JSON.parse(require('fs').readFileSync(require('path').resolve(env.GOOGLE_SA_FILE), 'utf8'));
+      email = key.client_email; privateKey = key.private_key;
+    } catch (error) { console.error(`GOOGLE_SA_FILE: ключ не прочитан — ${error.message}`); }
+  }
+  if (!id || !email || !privateKey) return null;
+  return {
+    spreadsheetId: id, email, privateKey,
+    apiBase: (env.GOOGLE_SHEETS_API || 'https://sheets.googleapis.com').replace(/\/$/, ''),   // в тестах — локальная заглушка
+    tokenUrl: env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',
+    // Во сколько (ЧЧ:ММ, в поясе APP_TZ — Asia/Almaty, UTC+5) дописывать тесты за прошедший день; GSHEET_DAILY=0 — крон выключен.
+    dailyAt: /^\d\d:\d\d$/.test(env.GSHEET_DAILY_AT || '') ? env.GSHEET_DAILY_AT : '23:30',
+    daily: flag('GSHEET_DAILY', true),
+  };
+}
+
 module.exports = {
   port: num('PORT', 3000),
   host: env.HOST || undefined,                                         // на сервере 127.0.0.1 — наружу только через Caddy
@@ -36,6 +60,7 @@ module.exports = {
     maxConcurrent: num('ATTENDANCE_API_MAX_CONCURRENT', 3),            // одновременных запросов на весь API (защита БД)
     ips: list('ATTENDANCE_API_IPS'),                                   // IP-allowlist; пусто — без ограничения по IP
   },
+  gsheets: googleSheets(),                                             // ежедневная выгрузка тестов в Google Таблицу; null — не настроено
   directorTelegramIds: list('DIRECTOR_TG_IDS'),
   rules: {
     testRequired: true,                                                // ежедневный тест обязателен всегда (TEST_REQUIRED больше не читается)

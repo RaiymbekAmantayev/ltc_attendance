@@ -14,6 +14,7 @@
     substitution_add: 'Замена назначена', substitution_remove: 'Замена снята', absence_feedback: 'Обратная связь менторов',
     ktp_category_add: 'КТП: категория добавлена', ktp_category_rename: 'КТП: категория переименована', ktp_category_remove: 'КТП: категория удалена',
     ktp_topic_add: 'КТП: тема добавлена', ktp_topic_update: 'КТП: тема изменена', ktp_topic_remove: 'КТП: тема удалена', ktp_import: 'КТП: вставка из Excel',
+    gsheet_daily: 'Google Таблица: тесты за день',
   };
   const chip = s => `<span class="chip ${STATUS[s]?.[0] || ''}">${esc(STATUS[s]?.[1] || s)}</span>`;
   const state = { edits: { status: 'pending', cleanup: 'pending' }, tab: 'overview', period: null, subm: { date: '', from: '', to: '', status: '', city: '', level: '', teacher: '' }, auditAction: '', q: '', roleFilter: '', ktp: { category: '', level: '' } };

@@ -10,7 +10,7 @@ const isDate = value => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 };
 
-const todayIso = () => dayFormat.format(new Date());
+const todayIso = (now = new Date()) => dayFormat.format(now);
 
 const addDays = (iso, n) => {
   const d = new Date(iso + 'T00:00:00Z');
