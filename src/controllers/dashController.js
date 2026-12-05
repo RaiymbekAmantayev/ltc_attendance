@@ -4,6 +4,7 @@ const stats = require('../services/statsService');
 const lessons = require('../services/lessonService');
 const Teacher = require('../models/teacherModel');
 const Substitution = require('../models/substitutionModel');
+const Submission = require('../models/submissionModel');
 const substitutionService = require('../services/substitutionService');
 const Audit = require('../models/auditModel');
 const { AppError } = require('../middleware/errorHandler');
@@ -35,6 +36,7 @@ exports.addSubstitution = async (req, res) => {
   const substitute = await Teacher.findById(substitute_id);
   if (!substitute || !substitute.active) throw new AppError(400, 'bad_teacher');
   if (await Substitution.slotTaken(group_id, lesson_date, replaced_hh_id)) throw new AppError(409, 'already_substituted');
+  if (await Submission.markedByReplaced(group_id, lesson_date, replaced_hh_id)) throw new AppError(409, 'replaced_already_marked');
   await Substitution.create({ group_id, lesson_date, substitute_id, replaced_hh_id });
   await Audit.log(substitute.id, 'substitution_add', group_id, lesson_date, { replaced_hh_id }, `tg:${req.teacher.telegram_id}`);
   res.json({ ok: 1 });

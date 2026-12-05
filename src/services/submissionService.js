@@ -80,13 +80,17 @@ const testDateTime = (date, group) => `${date}T${(/^\d{1,2}:\d\d/.exec(group.tim
 /** Принимает отметку: сохраняет у себя и отправляет в HollyHop. Повтор с тем же key безопасен (разд. 7.1 ТЗ). */
 exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw }) => {
   if (!teacher.id) throw new AppError(403, 'forbidden');
-  if (!UUID.test(key || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || !students.length || students.length > 300) {
+  if (!UUID.test(key || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || students.length > 300) {
     throw new AppError(400, 'bad_request');
   }
+  // Будущее занятие не отмечаем: заранее сделанная отметка занимает слот типа и не пускает замену, назначенную позже.
+  if (date > lessons.todayIso()) throw new AppError(422, 'lesson_in_future');
   const group = await lessons.groupForTeacher(teacher, groupId, date);
   if (!group) throw new AppError(403, 'forbidden');
 
   const roster = new Map((await hollihop.students(groupId)).map(s => [s.id, s.name]));
+  // Пустой список учеников — только у группы без состава в HollyHop (Speaking club и т. п.): тогда пишется одна тема.
+  if (!students.length && roster.size) throw new AppError(400, 'bad_request');
   const unique = [...new Map(students.map(s => [String(s.id), s])).values()];
   const cleanTopic = String(topic || '').trim().slice(0, 500);
   const cleanHomework = String(homework || '').trim().slice(0, rules.homeworkMaxLen);
@@ -245,7 +249,7 @@ exports.retry = async (key, actor = 'admin') => {
  */
 exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw }) => {
   if (!teacher.id) throw new AppError(403, 'forbidden');
-  if (!UUID.test(editKey || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || !students.length || students.length > 300) {
+  if (!UUID.test(editKey || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || students.length > 300) {   // пустой — правятся только тема и ДЗ
     throw new AppError(400, 'bad_request');
   }
   const row = await Submission.findByGroupAndDate(String(groupId), date, teacher.id);

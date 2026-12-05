@@ -88,6 +88,7 @@ exports.addSubstitution = async (req, res) => {
   const { group_id, lesson_date, substitute_id, replaced_hh_id = null } = req.body || {};
   if (!group_id || !lessons.isDate(lesson_date) || !substitute_id) throw new AppError(400, 'Заполните группу, дату и преподавателя');
   if (await Substitution.slotTaken(group_id, lesson_date, replaced_hh_id)) throw new AppError(409, 'На этот урок замена уже назначена — сначала уберите её');
+  if (await Submission.markedByReplaced(group_id, lesson_date, replaced_hh_id)) throw new AppError(409, 'Этот урок заменяемый преподаватель уже отметил — заменяющий не сможет сохранить свою отметку');
   const busy = (await substitutionService.busyTeachers(group_id, lesson_date, replaced_hh_id))[Number(substitute_id)];
   if (busy) throw new AppError(409, `Нельзя назначить: преподаватель ${substitutionService.busyText(busy)}`);
   await Substitution.create({ group_id, lesson_date, substitute_id, replaced_hh_id });

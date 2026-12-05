@@ -16,6 +16,12 @@ exports.listByGroupAndDate = (groupId, date) => query(
   `SELECT x.*, t.lang AS teacher_lang FROM submissions x JOIN teachers t ON t.id = x.teacher_id
    WHERE x.group_id = ? AND x.lesson_date = ? ORDER BY x.slot`, [groupId, date]);
 
+/** Урок уже отмечен заменяемым (HollyHop ID); без него (замена на всю группу) — любой отметкой. */
+exports.markedByReplaced = async (groupId, date, replacedHhId) => !!(await query(
+  `SELECT 1 FROM submissions x JOIN teachers t ON t.id = x.teacher_id
+   WHERE x.group_id = ? AND x.lesson_date = ? AND (? IS NULL OR t.hollihop_id = ?) LIMIT 1`,
+  [String(groupId), date, replacedHhId || null, replacedHhId ? String(replacedHhId) : null])).length;
+
 /** Отметка урока, сделанная этим преподавателем. */
 exports.findByGroupAndDate = async (groupId, date, teacherId) =>
   (await query('SELECT * FROM submissions WHERE group_id = ? AND lesson_date = ? AND teacher_id = ?', [groupId, date, teacherId]))[0] || null;

@@ -104,10 +104,10 @@ test('второй преподаватель того же урока отме�
   assert.deepEqual([...new Set(h.mock.state.tests.map(t => t.teacherId))], [101, 102], 'у каждого преподавателя свой тест');
   assert.equal((await api.request('POST', '/api/lessons', { tg: TG.other, body: body(h.uuid(), '9001', foreign) })).json.error, 'already_saved');
 
-  await api.request('POST', '/admin-api/substitutions', { admin: true, body: { group_id: '9001', lesson_date: h.WED, substitute_id: t3 } });
+  // замену на уже отмеченный урок не назначить — третий преподаватель доступа к уроку не получает
+  assert.equal((await api.request('POST', '/admin-api/substitutions', { admin: true, body: { group_id: '9001', lesson_date: h.WED, substitute_id: t3 } })).status, 409);
   const third = await api.request('POST', '/api/lessons', { tg: TG.third, body: body(h.uuid(), '9001', list) });
-  assert.equal(third.status, 409);
-  assert.equal(third.json.error, 'lesson_lang_taken');
+  assert.equal(third.status, 403);
   const [rows] = await h.db.query('SELECT teacher_id, slot FROM submissions WHERE group_id="9001" ORDER BY slot');
   assert.deepEqual(rows.map(r => [r.teacher_id, r.slot]), [[t1, 1], [t2, 2]]);
 });
@@ -294,4 +294,51 @@ test('группа с двумя преподавателями: замена т
   } finally {
     h.mock.EDUNITS.splice(h.mock.EDUNITS.indexOf(unit), 1);
   }
+});
+
+/* ---- Кейсы с прода (5.12.2026): группа 1584 — замена при заранее сделанной отметке; группа 186 — урок без учеников ---- */
+
+test('отметить занятие будущей даты нельзя (так основной преподаватель заранее занимал урок и блокировал замену)', async () => {
+  const { todayIso, addDays } = require('../src/lib/date');
+  const future = addDays(todayIso(), 4);                          // группа 31 занимается каждый день
+  const list = (await api.request('GET', `/api/groups/31/students?date=${future}`, { tg: TG.teacher })).json.students
+    .map(s => ({ id: s.id, status: 'present', skills: DAILY }));
+  const early = await api.request('POST', '/api/lessons', { tg: TG.teacher, body: body(h.uuid(), '31', list, { date: future }) });
+  assert.equal(early.status, 422);
+  assert.equal(early.json.error, 'lesson_in_future');
+  assert.equal(h.mock.state.writes.length, 0, 'в HollyHop ничего не ушло');
+});
+
+test('замену на урок, который заменяемый уже отметил, назначить нельзя — иначе заменяющий упрётся в lesson_lang_taken', async () => {
+  const list = (await students('9001')).map(s => ({ id: s.id, status: 'present', skills: DAILY }));
+  assert.equal((await api.request('POST', '/api/lessons', { tg: TG.teacher, body: body(h.uuid(), '9001', list) })).json.status, 'done');
+
+  const admin = await api.request('POST', '/admin-api/substitutions', { admin: true, body: { group_id: '9001', lesson_date: h.WED, substitute_id: t3, replaced_hh_id: '101' } });
+  assert.equal(admin.status, 409);
+  assert.match(admin.json.error, /уже отметил/);
+  const dash = await api.request('POST', '/api/dash/substitutions', { tg: TG.director, body: { group_id: '9001', lesson_date: h.WED, substitute_id: t3, replaced_hh_id: '101' } });
+  assert.equal(dash.status, 409);
+  assert.equal(dash.json.error, 'replaced_already_marked');
+  // старая замена «на всю группу» (без replaced_hh_id) — тоже нельзя, урок уже отмечен основным
+  const whole = await api.request('POST', '/admin-api/substitutions', { admin: true, body: { group_id: '9001', lesson_date: h.WED, substitute_id: t3 } });
+  assert.equal(whole.status, 409);
+  const [[{ n }]] = await h.db.query('SELECT COUNT(*) n FROM substitutions');
+  assert.equal(Number(n), 0);
+});
+
+test('урок без учеников (Speaking club, пустой состав в HollyHop) сохраняется: пишется только тема', async () => {
+  h.mock.state.rosters['9001'] = [];
+  const view = (await api.request('GET', `/api/groups/9001/students?date=${h.WED}`, { tg: TG.teacher })).json;
+  assert.deepEqual(view.students, []);
+  const saved = await api.request('POST', '/api/lessons', { tg: TG.teacher, body: body(h.uuid(), '9001', []) });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.equal(saved.json.status, 'done');
+  assert.equal(h.mock.state.writes.length, 0, 'посещаемости нет — писать нечего');
+  const lesson = (await api.request('GET', `/api/lessons?date=${h.WED}`, { tg: TG.teacher })).json.find(g => g.id === '9001');
+  assert.equal(lesson.status, 'done');
+
+  // если состав есть — пустой список учеников по-прежнему некорректен
+  delete h.mock.state.rosters['9001'];
+  const empty = await api.request('POST', '/api/lessons', { tg: TG.teacher, body: body(h.uuid(), '31', []) });
+  assert.equal(empty.status, 400);
 });

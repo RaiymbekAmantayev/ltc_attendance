@@ -51,7 +51,7 @@ window.TEXTS = {
     // оқытушылар
     teachersTitle: 'Оқытушылар', done: 'Жазылды', problemsShort: 'Ақаулар', noTelegram: 'Telegram ID жоқ', inactive: 'белсенді емес',
     errors: {
-      forbidden: 'Бұл топқа қолжетімділік жоқ', already_saved: 'Бұл сабақ бұрын белгіленген', lesson_full: 'Бұл сабақта екі белгі бар', lesson_lang_taken: 'Бұл сабақты сол түрдегі (жергілікті/шетелдік) басқа оқытушы белгілеп қойған', already_substituted: 'Бұл сабаққа алмастыру тағайындалған — алдымен оны алып тастаңыз', bad_request: 'Деректер қате',
+      forbidden: 'Бұл топқа қолжетімділік жоқ', already_saved: 'Бұл сабақ бұрын белгіленген', lesson_full: 'Бұл сабақта екі белгі бар', lesson_lang_taken: 'Бұл сабақты сол түрдегі (жергілікті/шетелдік) басқа оқытушы белгілеп қойған', already_substituted: 'Бұл сабаққа алмастыру тағайындалған — алдымен оны алып тастаңыз', lesson_in_future: 'Болашақ сабақты белгілеуге болмайды — сабақ күні белгілеңіз', replaced_already_marked: 'Бұл сабақты ауыстырылатын оқытушы бұрын белгілеген — ауыстыруды тағайындау мүмкін емес', bad_request: 'Деректер қате',
       unknown_student: 'Оқушы бұл топтан емес', test_required: 'Тест міндетті', test_incomplete: 'Тесттің барлық дағдылары бойынша балл қажет', bad_personal_test: 'Белгісіз қосымша тест', personal_empty: 'Қосымша тест таңдалды, бірақ балдар енгізілмеген', comment_required: 'Сабақ тақырыбы міндетті', homework_required: 'Үй тапсырмасы міндетті',
       score_out_of_range: 'Балл рұқсат етілген ауқымнан тыс', bad_score: 'Балл сан болуы керек', rate_limited: 'Тым жиі, бір минут күтіңіз',
       bad_init_data: 'Telegram сессиясы ескірді — кабинетті қайта ашыңыз', server: 'Сервер қатесі',
@@ -110,7 +110,7 @@ needTest: 'Введите баллы теста: {name}', needTestFull: 'Зап�
     // преподаватели
     teachersTitle: 'Преподаватели', done: 'Записано', problemsShort: 'Проблем', noTelegram: 'нет Telegram ID', inactive: 'неактивен',
     errors: {
-      forbidden: 'Нет доступа к этой группе', already_saved: 'Это занятие уже отмечено', lesson_full: 'На это занятие уже есть две отметки', lesson_lang_taken: 'Это занятие уже отметил другой преподаватель того же типа (местный/иностранный)',already_substituted: 'На этот урок замена уже назначена — сначала уберите её', bad_request: 'Некорректные данные',
+      forbidden: 'Нет доступа к этой группе', already_saved: 'Это занятие уже отмечено', lesson_full: 'На это занятие уже есть две отметки', lesson_lang_taken: 'Это занятие уже отметил другой преподаватель того же типа (местный/иностранный)',already_substituted: 'На этот урок замена уже назначена — сначала уберите её', lesson_in_future: 'Будущее занятие отмечать нельзя — отметьте в день урока', replaced_already_marked: 'Этот урок заменяемый преподаватель уже отметил — замену назначить нельзя', bad_request: 'Некорректные данные',
       unknown_student: 'Ученик не из этой группы', test_required: 'Тест обязателен', test_incomplete: 'Нужны баллы по всем навыкам теста', bad_personal_test: 'Неизвестный доп. тест', personal_empty: 'Доп. тест выбран, но баллы не введены', comment_required: 'Тема урока обязательна', homework_required: 'Домашнее задание обязательно',
       score_out_of_range: 'Балл вне допустимого диапазона', bad_score: 'Балл должен быть числом', rate_limited: 'Слишком часто, подождите минуту',
       bad_init_data: 'Сессия Telegram устарела — откройте кабинет заново', server: 'Ошибка сервера',
@@ -163,7 +163,7 @@ needTest: 'Enter test scores: {name}', needTestFull: 'Enter scores for all skill
     csv: 'Download CSV', exportGroups: 'Groups export', exportTeachers: 'Teachers export',
     teachersTitle: 'Teachers', done: 'Written', problemsShort: 'Issues', noTelegram: 'no Telegram ID', inactive: 'inactive',
     errors: {
-      forbidden: 'No access to this group', already_saved: 'This lesson is already marked', lesson_full: 'This lesson already has two submissions', lesson_lang_taken: 'This lesson is already marked by another teacher of the same type (local/foreign)',already_substituted: 'A cover is already assigned to this lesson — remove it first', bad_request: 'Invalid data',
+      forbidden: 'No access to this group', already_saved: 'This lesson is already marked', lesson_full: 'This lesson already has two submissions', lesson_lang_taken: 'This lesson is already marked by another teacher of the same type (local/foreign)',already_substituted: 'A cover is already assigned to this lesson — remove it first', lesson_in_future: 'A future lesson cannot be marked — mark it on the lesson day', replaced_already_marked: 'The replaced teacher has already marked this lesson — a cover cannot be assigned', bad_request: 'Invalid data',
       unknown_student: 'Student is not in this group', test_required: 'Test is required', test_incomplete: 'Scores for all test skills are required', bad_personal_test: 'Unknown extra test', personal_empty: 'Extra test selected but no scores entered', comment_required: 'Lesson topic is required', homework_required: 'Homework is required',
       score_out_of_range: 'Score is out of range', bad_score: 'Score must be a number', rate_limited: 'Too many requests, wait a minute',
       bad_init_data: 'Telegram session expired — reopen the cabinet', server: 'Server error',
