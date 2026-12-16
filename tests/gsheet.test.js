@@ -44,6 +44,10 @@ function fakeGoogle(req, res) {
           const { sheetId, startIndex, endIndex } = r.deleteDimension.range;
           byId(sheetId).rows.splice(startIndex, endIndex - startIndex);
           replies.push({});
+        } else if (r.insertDimension) {
+          const { sheetId, startIndex, endIndex } = r.insertDimension.range;
+          byId(sheetId).rows.splice(startIndex, 0, ...Array.from({ length: endIndex - startIndex }, () => []));
+          replies.push({});
         } else { google.formats.push(r); replies.push({}); }
       }
       return send({ replies });
@@ -118,6 +122,15 @@ test('выгрузка дня: листы как в Excel, первая коло
   assert.equal(google.tabs.get('Progress Test').rows.length, 4);                         // доп. тестов за D2 нет — лист не тронут
 
   assert.deepEqual(await daily.run('2026-11-01'), { date: '2026-11-01', tabs: [] });      // нет тестов — ничего не пишем
+
+  // Пропущенный день, догруженный позже (крон не сработал), встаёт по дате между соседними днями, а не в конец.
+  await insert('2026-11-29', [st('4', 'Гоша')]);
+  await daily.run('2026-11-29');
+  const S0 = serial('=DATE(2026,11,29)');
+  assert.deepEqual(google.tabs.get('Daily test').rows.slice(2).map(r => [r[0], r[1]]), [[S0, 'Гоша'], [S1, 'Аня'], [S1, 'Боря'], [S1, 'Вика'], [S2, 'Аня']]);
+  // Повтор пропущенного дня — заменяется на своём месте.
+  await daily.run('2026-11-29');
+  assert.deepEqual(google.tabs.get('Daily test').rows.slice(2).map(r => r[1]), ['Гоша', 'Аня', 'Боря', 'Вика', 'Аня']);
 });
 
 test('крон: в 23:30 по UTC+5 — сегодняшний день, раньше — вчерашний; выгруженный день не повторяется', async () => {
