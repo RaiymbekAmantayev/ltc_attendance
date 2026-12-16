@@ -40,6 +40,7 @@ exports.groupStudents = async (req, res) => {
     students: roster.map(s => req.teacher.lang === 'en' ? { ...s, name: translit(s.name) } : s),   // Foreign — ФИО латиницей
     submitted: saved ? { status: saved.status, payload, revision: saved.revision || 0, edit: await editRequests.stateFor(saved.idem_key) } : null,
     ktp: { level, categories: await Ktp.forLevel(level) },  // темы КТП уровня группы по категориям
+    individual: !!group?.individual,                        // индив — можно отметить «пустой урок» (50 %)
   });
 };
 

@@ -19,11 +19,30 @@ beforeEach(async () => { h.mock.reset(); await h.db.query('DELETE FROM submissio
 const save = (list, personal, topic = 'Unit 3') => api.request('POST', '/api/lessons',
   { tg: TG, body: { key: h.uuid(), groupId: '31', date: h.WED, topic, homework: 'Ex. 1', personal, students: list } });
 
-test('/me отдаёт 12 категорий доп. теста', async () => {
+test('/me отдаёт 13 категорий доп. теста', async () => {
   const me = (await api.request('GET', '/api/me', { tg: TG })).json;
   assert.deepEqual(me.personalTests.map(c => [c.id, c.name, c.types.length]),
-    [[1, 'Progress Test', 1], [4, 'Final Test', 1], [6, 'Entry test', 6], [5, 'Revise&Check', 3], [45, 'File Test NEF', 12], [2, 'Quick Test NEF', 1],
-      [46, 'Placement Test', 1], [47, 'Quick test', 1], [48, 'Language Test', 1], [49, 'Mid-Year Test', 1], [50, 'End-of-Year Test', 1], [51, 'Go Getter', 1]]);
+    [[1, 'Progress Test', 1], [4, 'Final Test', 2], [6, 'Entry test', 6], [5, 'Revise&Check', 3], [45, 'File Test NEF', 12], [2, 'Quick Test NEF', 1],
+      [46, 'Placement Test', 1], [47, 'Quick test', 1], [48, 'Language Test', 1], [49, 'Mid-Year Test', 1], [50, 'End-of-Year Test', 1], [51, 'Go Getter', 1], [52, 'Solutions', 5]]);
+});
+
+test('Solutions (52/155–159) и Final Test · Beginner (4/116) пишутся со своими навыками; Use of English — №23', async () => {
+  const cases = [
+    [52, 155, { 3: 10, 4: 10 }],
+    [52, 156, { 3: 20, 4: 10, 1: 10, 2: 10, 7: 10 }],
+    [52, 157, { 3: 20, 4: 20, 23: 10, 1: 5, 2: 5, 7: 10 }],
+    [52, 159, { 3: 20, 4: 20, 23: 10, 1: 5, 2: 5, 7: 10 }],
+    [4, 116, { 1: 10, 2: 15, 3: 30, 4: 40, 5: 20, 6: 15, 7: 10, 16: 10 }],
+  ];
+  for (const [categoryId, testTypeId, skills] of cases) {
+    h.mock.reset(); await h.db.query('DELETE FROM submissions');
+    const res = await save([{ id: '3101', status: 'present', skills: DAILY, personalSkills: skills }], { categoryId, testTypeId });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.equal(h.mock.state.personal.length, 1);
+    assert.equal(h.mock.state.personal[0].testTypeId, testTypeId);
+    const sent = [...h.mock.state.personal[0].skills].sort((a, b) => a.skillId - b.skillId);
+    assert.deepEqual(sent, Object.entries(skills).map(([id, score]) => ({ skillId: Number(id), score })));
+  }
 });
 
 test('Тесты «Общий» (кат. 46–50, тип 149–153) и Go Getter · Check Yourself (51/154) пишутся со своими навыками, Communication — №22', async () => {

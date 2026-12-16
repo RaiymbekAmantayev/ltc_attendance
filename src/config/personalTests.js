@@ -8,6 +8,8 @@ const FULL = [k(1, 'Listening', 10), k(2, 'Reading', 15), k(3, 'Grammar', 40), k
 const ENTRY = [k(3, 'Grammar', 25), k(4, 'Vocabulary', 25)];
 const NEF = [k(1, 'Listening', 10), k(2, 'Reading', 15), k(3, 'Grammar', 20), k(4, 'Vocabulary', 20),
   k(5, 'Pronunciation', 10), k(6, 'Speaking', 15), k(7, 'Writing', 10), k(16, 'Practical English', 5)];
+// Solutions, Cumulative test (Unit 1-5 / 5-9 / 1-9); 23 — Use of English.
+const CUMULATIVE = [k(3, 'Grammar', 20), k(4, 'Vocabulary', 20), k(23, 'Use of English', 10), k(1, 'Listening', 5), k(2, 'Reading', 5), k(7, 'Writing', 10)];
 const YEAR = [k(4, 'Vocabulary', 15), k(3, 'Grammar', 15), k(1, 'Listening', 6), k(22, 'Communication', 8), k(2, 'Reading', 6)];
 
 module.exports = {
@@ -21,7 +23,10 @@ module.exports = {
       { id: 1, name: 'Progress Test', skills: [...FULL, { ...k(21, 'Attendance', 2), report: false }] }] },
     { id: 4, name: 'Final Test', types: [
       // Тест «Общий» — testTypeId 4. Раньше по ошибке слали 1 (это Progress Test, требует Attendance) — старые отметки читаются по legacyIds.
-      { id: 4, legacyIds: [1], name: 'Final Test', skills: FULL }] },
+      { id: 4, legacyIds: [1], name: 'Final Test', skills: FULL },
+      // Beginner English File — End of Course test: тип «beginner» (116), с Practical English 10.
+      { id: 116, name: 'Beginner (End of Course)', skills: [k(1, 'Listening', 10), k(2, 'Reading', 15), k(3, 'Grammar', 30), k(4, 'Vocabulary', 40),
+        k(5, 'Pronunciation', 20), k(6, 'Speaking', 15), k(7, 'Writing', 10), k(16, 'Practical English', 10)] }] },
     { id: 6, name: 'Entry test', types: [
       { id: 111, name: 'Elementary', skills: ENTRY },
       { id: 13, name: 'Pre-Intermediate', skills: ENTRY },
@@ -53,6 +58,13 @@ module.exports = {
     // Go Getter: тест Check Yourself. Коины не даёт (нет в SCORED_CATEGORIES, coins.js).
     { id: 51, name: 'Go Getter', types: [
       { id: 154, name: 'Check Yourself', skills: [k(4, 'Vocabulary', 10), k(3, 'Grammar', 10), k(22, 'Communication', 5)] }] },
+    // Solutions. Коины не даёт (нет в SCORED_CATEGORIES, coins.js).
+    { id: 52, name: 'Solutions', types: [
+      { id: 155, name: 'Short Unit Test', skills: [k(3, 'Grammar', 10), k(4, 'Vocabulary', 10)] },
+      { id: 156, name: 'Progress Test', skills: [k(3, 'Grammar', 20), k(4, 'Vocabulary', 10), k(1, 'Listening', 10), k(2, 'Reading', 10), k(7, 'Writing', 10)] },
+      { id: 157, name: 'Cumulative test Unit 1-5', skills: CUMULATIVE },
+      { id: 158, name: 'Cumulative test Unit 5-9', skills: CUMULATIVE },
+      { id: 159, name: 'Cumulative test Unit 1-9', skills: CUMULATIVE }] },
   ],
 
   /** Результат для отчётов: сумма баллов и максимум без навыков с report: false. */

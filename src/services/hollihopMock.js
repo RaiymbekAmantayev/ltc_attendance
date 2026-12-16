@@ -30,11 +30,11 @@ const TEST_TYPES = [131, 132];
 const FULL_SKILLS = { 1: 'listening', 2: 'reading', 3: 'grammar', 4: 'vocabulary', 5: 'pronunciation', 6: 'speaking', 7: 'writing' };
 const PERSONAL_SKILLS_BY_TYPE = { 1: { ...FULL_SKILLS, 21: 'attendance' }, 4: FULL_SKILLS };
 
-const state = { writes: [], tests: [], personal: [], edits: [], results: new Map(), lastId: 1000, failures: [], coins: {}, extraFields: {}, coinWrites: [], rosters: {} };   // coins: ClientId → «Коины»; extraFields: ClientId → прочие поля; rosters: edUnitId → строки GetEdUnitStudents (для тестов)
+const state = { writes: [], tests: [], personal: [], edits: [], results: new Map(), lastId: 1000, failures: [], coins: {}, extraFields: {}, coinWrites: [], rosters: {}, types: {} };   // types: EdUnitId → Type (по умолчанию Group); coins: ClientId → «Коины»; extraFields: ClientId → прочие поля; rosters: edUnitId → строки GetEdUnitStudents (для тестов)
 
 /** Для тестов: следующий вызов метода завершится ошибкой {status, body}; when(payload) — только подходящий вызов. */
 const failNext = (method, failure) => state.failures.push({ method, ...failure });
-const reset = () => { state.writes = []; state.tests = []; state.personal = []; state.edits = []; state.results = new Map(); state.lastId = 1000; state.failures = []; state.coins = {}; state.extraFields = {}; state.coinWrites = []; state.rosters = {}; };
+const reset = () => { state.writes = []; state.tests = []; state.personal = []; state.edits = []; state.results = new Map(); state.lastId = 1000; state.failures = []; state.coins = {}; state.extraFields = {}; state.coinWrites = []; state.rosters = {}; state.types = {}; };
 
 const ok = body => ({ status: 200, body });
 
@@ -47,6 +47,7 @@ async function respond(method, payload) {
       let units = EDUNITS;
       if (payload.id) units = units.filter(u => String(u.Id) === String(payload.id));
       if (payload.teacherId) units = units.filter(u => u.ScheduleItems.some(i => i.TeacherIds.map(String).includes(String(payload.teacherId))));
+      units = units.map(u => ({ Type: state.types[u.Id] || 'Group', ...u }));
       return ok({ EdUnits: units, Now: new Date().toISOString() });
     }
     case 'GetEdUnitStudents': {

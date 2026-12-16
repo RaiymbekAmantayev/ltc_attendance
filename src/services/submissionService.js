@@ -68,6 +68,17 @@ function pickPersonal(raw) {
   return found;
 }
 
+/**
+ * «Пустой урок» индива: ученик не пришёл и не предупредил — урок засчитывается преподавателю на 50 % (lessonUnitsService).
+ * Только для индивидуальных занятий; все ученики — пропуск, тесты и ДЗ не нужны. Возвращает true/false.
+ */
+function wantsEmptyLesson(raw, group) {
+  if (raw !== true) return false;
+  if (!group?.individual) throw new AppError(422, 'empty_not_individual');
+  return true;
+}
+const asAbsent = list => list.map(s => ({ ...s, status: 'absent', skills: null, personalSkills: null }));
+
 /** Типы доп. теста для поиска в HollyHop: фактический тип (Final Test 1 → 4) и старые номера. */
 const personalTypeIds = p => {
   const found = p && personalTests.find(p.categoryId, p.testTypeId);
@@ -78,7 +89,7 @@ const personalTypeIds = p => {
 const testDateTime = (date, group) => `${date}T${(/^\d{1,2}:\d\d/.exec(group.time || '') || ['00:00'])[0].padStart(5, '0')}:00`;
 
 /** Принимает отметку: сохраняет у себя и отправляет в HollyHop. Повтор с тем же key безопасен (разд. 7.1 ТЗ). */
-exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw }) => {
+exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw, emptyLesson: emptyRaw }) => {
   if (!teacher.id) throw new AppError(403, 'forbidden');
   if (!UUID.test(key || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || students.length > 300) {
     throw new AppError(400, 'bad_request');
@@ -87,15 +98,17 @@ exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId
   if (date > lessons.todayIso()) throw new AppError(422, 'lesson_in_future');
   const group = await lessons.groupForTeacher(teacher, groupId, date);
   if (!group) throw new AppError(403, 'forbidden');
+  const empty = wantsEmptyLesson(emptyRaw, group);
 
   const roster = new Map((await hollihop.students(groupId)).map(s => [s.id, s.name]));
   // Пустой список учеников — только у группы без состава в HollyHop (Speaking club и т. п.): тогда пишется одна тема.
   if (!students.length && roster.size) throw new AppError(400, 'bad_request');
-  const unique = [...new Map(students.map(s => [String(s.id), s])).values()];
+  const given = [...new Map(students.map(s => [String(s.id), s])).values()];
+  const unique = empty ? asAbsent(given) : given;
   const cleanTopic = String(topic || '').trim().slice(0, 500);
   const cleanHomework = String(homework || '').trim().slice(0, rules.homeworkMaxLen);
-  if (rules.homeworkRequired && !cleanHomework) throw new AppError(422, 'homework_required');
-  const personal = pickPersonal(personalRaw);
+  if (rules.homeworkRequired && !cleanHomework && !empty) throw new AppError(422, 'homework_required');
+  const personal = empty ? null : pickPersonal(personalRaw);
   // Тема из КТП — для отчётов; если её успели удалить, отметку не блокируем (могла ждать в очереди телефона).
   const ktpTopic = Number(ktpTopicId) > 0 ? await Ktp.topicById(Number(ktpTopicId)) : null;
   const payload = {
@@ -106,6 +119,7 @@ exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId
     minutes: lessonUnits.minutesOfTime(group.time),                        // длительность: от 90 минут урок считается за два
     testTypeId: exports.testTypeFor(teacher),
     coins: true,                                                           // начислять коины (старые отметки — без них)
+    ...(empty ? { emptyLesson: true } : {}),                               // пустой урок индива — 50 % урока
     dateTime: testDateTime(date, group), teacherId: teacher.hollihop_id ? Number(teacher.hollihop_id) : null,
     personal: personal && {
       categoryId: personal.category.id, testTypeId: personal.type.id,
@@ -136,7 +150,7 @@ exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId
       key, teacherId: teacher.id, groupId, groupName: group.name, branch: group.branch, date, slot, payload,
     });
     await Audit.log(teacher.id, 'save', groupId, date, {
-      students: payload.students.length, substitution: !!group.substitution,
+      students: payload.students.length, substitution: !!group.substitution, ...(empty ? { emptyLesson: true } : {}),
     }, `teacher:${teacher.id}`);
   } catch (error) {
     if (error.code !== 'ER_DUP_ENTRY') throw error;
@@ -247,7 +261,7 @@ exports.retry = async (key, actor = 'admin') => {
  * Ученики, которых нет в теле, остаются как были. Тесты в HollyHop правятся по Id; тесты, которых больше нет
  * (ученик стал «пропуск», доп. тест убран или сменён), удалить через API нельзя — они уходят в список hh_cleanup для админки.
  */
-exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw }) => {
+exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTopicId, students, personal: personalRaw, emptyLesson: emptyRaw }) => {
   if (!teacher.id) throw new AppError(403, 'forbidden');
   if (!UUID.test(editKey || '') || !lessons.isDate(date) || !groupId || !Array.isArray(students) || students.length > 300) {   // пустой — правятся только тема и ДЗ
     throw new AppError(400, 'bad_request');
@@ -264,6 +278,8 @@ exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTop
   if (inFlight.has(row.idem_key)) throw new AppError(409, 'busy');
 
   const old = Submission.parse(row.payload);
+  // Пустым урок можно сделать и при исправлении — если он уже пустой или занятие индивидуальное.
+  const empty = emptyRaw === true && (old.emptyLesson || wantsEmptyLesson(true, await hollihop.groupById(groupId, date)));
   const oldById = new Map(old.students.map(s => [String(s.id), s]));
   // Состав: прежние ученики отметки + вся группа в HollyHop, включая выбывших (отметка может быть задним числом).
   const roster = new Map((await hollihop.allStudents(groupId)).map(s => [s.id, s.name]));
@@ -271,15 +287,15 @@ exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTop
 
   const cleanTopic = String(topic || '').trim().slice(0, 500);
   const cleanHomework = String(homework || '').trim().slice(0, rules.homeworkMaxLen);
-  if (rules.homeworkRequired && !cleanHomework) throw new AppError(422, 'homework_required');
-  const personal = pickPersonal(personalRaw);
+  if (rules.homeworkRequired && !cleanHomework && !empty) throw new AppError(422, 'homework_required');
+  const personal = empty ? null : pickPersonal(personalRaw);
   const ktpTopic = Number(ktpTopicId) > 0 ? await Ktp.topicById(Number(ktpTopicId)) : null;
   // Тот же доп. тест (с учётом старых номеров типа) — результат правится по Id; другой — старый уходит в hh_cleanup, новый добавляется.
   const samePersonal = !!(old.personal && personal && personalTypeIds(old.personal)[0] === personal.type.id);
   const typeId = old.testTypeId || exports.testTypeFor(teacher);           // тип ежедневного теста — как в исходной отметке
   const dateTime = old.dateTime || `${date}T00:00:00`;
   const teacherHhId = old.teacherId ?? (teacher.hollihop_id ? Number(teacher.hollihop_id) : null);
-  const given = [...new Map(students.map(s => [String(s.id), s])).values()]
+  const given = (empty ? asAbsent : x => x)([...new Map(students.map(s => [String(s.id), s])).values()])
     .map(s => ({ ...normalizeStudent(s, roster, typeId, cleanTopic, personal), name: roster.get(String(s.id)) || oldById.get(String(s.id))?.name || null }));
   const givenIds = new Set(given.map(s => s.id));
   const payload = {
@@ -288,6 +304,8 @@ exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTop
     personal: personal && { categoryId: personal.category.id, testTypeId: personal.type.id, dateTime: old.personal?.dateTime || dateTime, teacherId: teacherHhId },
     students: [...given, ...old.students.filter(s => !givenIds.has(String(s.id))).map(s => (!s.personalSkills || samePersonal ? s : { ...s, personalSkills: null }))],
   };
+  // Пустой урок: пропуск у всех, включая учеников, которых нет в теле; обычная правка снимает отметку «пустой».
+  if (empty) { payload.emptyLesson = true; payload.students = asAbsent(payload.students); } else delete payload.emptyLesson;
   if (personal && !payload.students.some(s => s.personalSkills)) throw new AppError(422, 'personal_empty');
 
   // Что уже лежит в HollyHop: шаги из progress. Записанным тестам без сохранённого Id ставим null — Id найдём при отправке.

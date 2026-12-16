@@ -148,6 +148,7 @@ function toGroup(edUnit, date, teacherId) {
     vacancies: edUnit.Vacancies ?? null,
     level: edUnit.Level || '',
     discipline: edUnit.Discipline || '',
+    individual: isIndividual(edUnit),
     teacher: teachers.join(', '),
     teacherId: first.TeacherIds?.[0] != null ? String(first.TeacherIds[0]) : null,
     slots: teacherSlots(items),
@@ -155,7 +156,10 @@ function toGroup(edUnit, date, teacherId) {
   };
 }
 
-const hhmm = t => String(t || '99:99').padStart(5, '0');   // «9:30» → «09:30» для сравнения строк
+const hhmm = t => String(t || '99:99').padStart(5, '0');
+
+/** Индивидуальное занятие: тип учебной единицы HollyHop «Individual» (у групп — Group / MiniGroup). */
+const isIndividual = edUnit => /^individual$/i.test(String(edUnit.Type || '').trim());   // «9:30» → «09:30» для сравнения строк
 
 /** Слоты преподавателей в группе: [{teacherId, teacher, time}] по времени — кого из них можно заменить отдельно. */
 function teacherSlots(items) {

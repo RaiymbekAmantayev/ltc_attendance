@@ -289,13 +289,14 @@
     window.scrollTo(0, 0);
     view.innerHTML = LTC.loader;
     try {
-      const { students, submitted, ktp } = await cached(`roster:${groupId}:${date}`, () => api(`/groups/${groupId}/students?date=${date}`));
+      const { students, submitted, ktp, individual } = await cached(`roster:${groupId}:${date}`, () => api(`/groups/${groupId}/students?date=${date}`));
       const queuedItem = queue.all().find(p => p.groupId === groupId && p.date === date);
-      const saved = submitted?.payload || (queuedItem && { topic: queuedItem.topic, homework: queuedItem.homework, ktpTopicId: queuedItem.ktpTopicId, personal: queuedItem.personal, students: queuedItem.students });
+      const saved = submitted?.payload || (queuedItem && { topic: queuedItem.topic, homework: queuedItem.homework, ktpTopicId: queuedItem.ktpTopicId, personal: queuedItem.personal, emptyLesson: queuedItem.emptyLesson, students: queuedItem.students });
       state.ktp = ktp || null;
       const edit = submitted?.edit || null;
       const editing = !!submitted && edit?.status === 'approved';     // запрос одобрен — отметку можно исправить
       state.group.editing = editing;
+      state.group.students = students;
       const readOnly = !!saved && !editing;
       const byId = id => saved?.students.find(s => s.id === id) || {};
       const status = queuedItem && !submitted ? 'pending' : submitted?.status;
@@ -307,6 +308,7 @@
         ${saved ? `<div class="insight ${status === 'attention' ? 'crit' : status === 'done' && !editing ? 'ok' : ''}"><div>
             <div class="insight-title">${editing ? '✏️ ' + esc(t.editOpen) : '🔒 ' + esc(t.readOnly)}</div>
             <div class="insight-body"><span class="chip ${STATUS_CHIP[status] || ''}">${esc(t.status[status] || '')}</span>
+              ${saved.emptyLesson ? `<span class="chip warn">${esc(t.emptyLessonChip)}</span>` : ''}
               ${submitted?.revision ? `<span class="chip">${esc(fmt(t.edited, { n: submitted.revision }))}</span>` : ''} ${note ? esc(note) : ''}</div></div></div>
           ${submitted ? editBlock(edit) : ''}` : ''}
         <fieldset class="${readOnly ? 'lock' : ''}" ${readOnly ? 'disabled' : ''}>
@@ -316,6 +318,8 @@
           ${personalBlock(saved)}
           ${students.map(s => studentCard(s, byId(s.id), readOnly)).join('')}
         </fieldset>
+        ${!readOnly && individual && students.length ? `<button class="btn ghost block" id="empty-lesson">🚫 ${esc(t.emptyLesson)}</button>
+          <p class="hint">${esc(t.emptyLessonHint)}</p>` : ''}
         ${readOnly ? '' : `<div class="savebar"><button class="btn block" id="save">${esc(editing ? t.saveEdit : t.save)}</button></div>`}`;
       $$('.scard').forEach(card => paintPersonal(card, byId(card.dataset.student).personalSkills));
       paintKtpInfo();
@@ -435,6 +439,37 @@
     };
   }
 
+  /** «Пустой урок» индива: ученик не пришёл и не предупредил — пропуск без теста, урок засчитывается на 50 %. */
+  function confirmEmptyLesson() {
+    const t = T(), g = state.group;
+    const body = LTC.modal.open(t.emptyLesson, `
+      <div class="callout">${esc(t.emptyLessonConfirm)}</div>
+      <div class="row"><button class="btn ghost grow" data-modal-close>${esc(t.cancel)}</button><button class="btn grow" id="confirm">${esc(t.confirmYes)}</button></div>`);
+    const fields = { groupId: g.id, date: state.date, topic: $('#topic').value.trim(), homework: $('#homework').value.trim(),
+      ktpTopicId: Number($('#ktp')?.value) || null, personal: null, emptyLesson: true,
+      students: g.students.map(s => ({ id: s.id, status: 'absent', skills: null, personalSkills: null })) };
+    const editKey = uuid();
+    $('#confirm', body).onclick = async () => {
+      $('#confirm', body).disabled = true;
+      if (g.editing) {                                          // исправление — сразу на сервер, как confirmEdit
+        try {
+          await api('/lessons/edit', { method: 'POST', body: { editKey, ...fields } });
+          LTC.modal.close();
+          session.del(`roster:${g.id}:${state.date}`);
+          LTC.toast(t.editSaved, 'good');
+          closeGroup();
+        } catch (e) { $('#confirm', body).disabled = false; LTC.toast(errText(e), 'bad'); }
+        return;
+      }
+      LTC.modal.close();
+      queue.add({ key: uuid(), groupName: g.name, ...fields });
+      await flush();
+      const left = queue.has(g.id, state.date);
+      LTC.toast(left ? T().queuedToast : T().saved, left ? '' : 'good');
+      closeGroup();
+    };
+  }
+
   /** Исправление по одобренному запросу: сразу на сервер, без оффлайн-очереди (одобрение одноразовое). */
   function confirmEdit(result) {
     const t = T(), g = state.group;
@@ -525,6 +560,7 @@
   });
   on(root, 'change', '#ptype', () => $$('.scard').forEach(card => paintPersonal(card)));
   on(root, 'click', '#save', confirmSave);
+  on(root, 'click', '#empty-lesson', confirmEmptyLesson);
   on(root, 'click', '[data-act="edit-request"]', requestEdit);
   // Из профиля: открыть урок (там — запрос на исправление). «Назад» вернёт к занятиям этого дня.
   on(root, 'click', '[data-open-group]', el => {
