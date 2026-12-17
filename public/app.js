@@ -239,7 +239,9 @@
 
   /* Тема из КТП: темы уровня группы по категориям; выбор подставляет тему урока (её можно дописать). */
   const ktpTopic = id => (state.ktp?.categories || []).flatMap(c => c.topics).find(x => String(x.id) === String(id)) || null;
-  const ktpLabel = x => [x.num != null ? `${x.num}.` : '', x.week ? fmt(T().ktpWeek, { n: x.week }) : '', x.lesson ? fmt(T().ktpLesson, { n: x.lesson }) : '', x.title]
+  // Юнит (1A, 6C…) хранится в «Разделе» КТП — показываем его перед темой, если тема уже не начинается с него.
+  const ktpUnit = x => (x.section && !String(x.title || '').startsWith(x.section) ? `${x.section} ·` : '');
+  const ktpLabel = x => [x.num != null ? `${x.num}.` : '', x.week ? fmt(T().ktpWeek, { n: x.week }) : '', x.lesson ? fmt(T().ktpLesson, { n: x.lesson }) : '', ktpUnit(x), x.title]
     .filter(Boolean).join(' ');
 
   function ktpBlock(saved) {
