@@ -63,6 +63,11 @@ exports.applyEdit = (key, { payload, results, credited }, conn = null) => (conn 
      hh_results = ?, coins_credited = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP WHERE idem_key = ?`,
   [JSON.stringify(payload), JSON.stringify(results), JSON.stringify(credited), key]);
 
+/** Дни уроков (YYYY-MM-DD) в периоде from…to, где с момента since (часы БД) отметки появились или были исправлены. */
+exports.lessonDatesChangedSince = async (since, from, to) => (await query(
+  `SELECT DISTINCT DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM submissions
+   WHERE lesson_date BETWEEN ? AND ? AND (created_at >= ? OR updated_at >= ?) ORDER BY d`, [from, to, since, since])).map(r => r.d);
+
 exports.markForRetry = key => query(
   "UPDATE submissions SET status = 'partial', attempts = 0 WHERE idem_key = ? AND status IN ('attention','partial')", [key]);
 

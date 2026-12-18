@@ -133,19 +133,32 @@ test('выгрузка дня: листы как в Excel, первая коло
   assert.deepEqual(google.tabs.get('Daily test').rows.slice(2).map(r => r[1]), ['Гоша', 'Аня', 'Боря', 'Вика', 'Аня']);
 });
 
-test('крон: в 23:30 по UTC+5 — сегодняшний день, раньше — вчерашний; выгруженный день не повторяется', async () => {
+test('крон: в 23:30 по UTC+5 — сегодня, раньше — вчера; заодно перевыгружает изменённые и пропущенные дни', async () => {
   assert.equal(cron.targetDay(new Date('2026-12-01T18:29:00Z')), D1);                    // 23:29 — ещё вчера
   assert.equal(cron.targetDay(new Date('2026-12-01T18:30:00Z')), D2);                    // 23:30 — сегодня
 
+  // Первый запуск (истории нет): сегодня + дни с отметками за последние двое суток + пропущенные дни за две недели.
   cron._reset();
   const before = google.tabs.get('Daily test').rows.length;
-  const result = await cron.tick(new Date('2026-12-01T18:30:00Z'));
-  assert.deepEqual(result.tabs, [{ tab: 'Daily test', rows: 1, replaced: 1 }]);
-  assert.equal(google.tabs.get('Daily test').rows.length, before);
-  const [log] = await h.db.query(`SELECT actor, DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM audit_log WHERE action = 'gsheet_daily'`);
-  assert.deepEqual(log.map(r => [r.actor, r.d]), [['cron', D2]]);
+  const first = await cron.tick(new Date('2026-12-01T18:30:00Z'));
+  assert.deepEqual([first[0].date, first.at(-1).date, first.length], ['2026-11-17', D2, 15]);
+  assert.deepEqual(Object.fromEntries(first.filter(r => r.reason !== 'пропущен').map(r => [r.date, r.reason])),
+    { '2026-11-29': 'изменения', [D1]: 'изменения', [D2]: 'день' });
+  assert.equal(google.tabs.get('Daily test').rows.length, before);                        // перевыгрузка заменила строки — дублей нет
+  const [log] = await h.db.query(`SELECT COUNT(*) n FROM audit_log WHERE action = 'gsheet_daily' AND actor = 'cron'`);
+  assert.equal(log[0].n, 15);
 
   assert.equal(await cron.tick(new Date('2026-12-01T18:45:00Z')), null);                 // тот же день — повторно не пишем
   cron._reset();                                                                          // перезапуск сервера: день уже в аудите
   assert.equal(await cron.tick(new Date('2026-12-01T19:00:00Z')), null);
+
+  // Следующий вечер: урок за 30.11 отметили только сейчас (поздно) — он попадает в таблицу, на место 30.11, а не теряется.
+  await h.db.query('UPDATE submissions SET created_at = NOW() - INTERVAL 3 DAY');          // прежние отметки — давно
+  await h.db.query(`UPDATE audit_log SET created_at = NOW() - INTERVAL 2 DAY WHERE action = 'gsheet_daily'`);
+  await insert(D1, [st('5', 'Дима')], {}, '3');
+  cron._reset();
+  const next = await cron.tick(new Date('2026-12-02T18:30:00Z'));
+  assert.deepEqual(next.map(r => [r.date, r.reason]), [[D1, 'изменения'], ['2026-12-02', 'день']]);
+  const S = serial('=DATE(2026,11,30)');
+  assert.deepEqual(google.tabs.get('Daily test').rows.slice(2).filter(r => r[0] === S).map(r => r[1]), ['Аня', 'Боря', 'Вика', 'Дима']);
 });

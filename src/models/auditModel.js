@@ -13,5 +13,17 @@ exports.latest = ({ limit = 300, action } = {}) => query(
 exports.has = async (action, date) =>
   (await query('SELECT 1 FROM audit_log WHERE action = ? AND lesson_date = ? LIMIT 1', [action, date])).length > 0;
 
+/** Время последней записи action (часы БД, строкой 'YYYY-MM-DD HH:MM:SS') — или null. */
+exports.lastAt = async (action, actor = null) => {
+  const [row] = await query(`SELECT DATE_FORMAT(MAX(created_at), '%Y-%m-%d %H:%i:%s') at FROM audit_log WHERE action = ?${actor ? ' AND actor = ?' : ''}`,
+    actor ? [action, actor] : [action]);
+  return row?.at || null;
+};
+
+/** Дни (lesson_date, 'YYYY-MM-DD') с записями action в периоде. */
+exports.daysWith = async (action, from, to) => new Set((await query(
+  `SELECT DISTINCT DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM audit_log WHERE action = ? AND lesson_date BETWEEN ? AND ?`,
+  [action, from, to])).map(r => r.d));
+
 exports.purgeOlderThan = days =>
   query('DELETE FROM audit_log WHERE created_at < NOW() - INTERVAL ? DAY', [days]);
