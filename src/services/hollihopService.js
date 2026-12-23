@@ -302,15 +302,17 @@ exports.allStudents = async groupId => (await allStudents(groupId)).map(pickName
  * (за месяц ≈ 300 групп: по одной — десятки секунд из-за лимита HollyHop). Для отчётов; кэш 10 минут.
  * Map groupId → { level, students: [{ id, name, beginDate, endDate, current }] }; current — учится сейчас (см. isCurrent).
  */
-const ROSTER_PAGE = 1000, ROSTER_TTL_MS = Number(process.env.HH_ROSTER_TTL_MS ?? 10 * 60 * 1000);
+// HollyHop отдаёт страницу GetEdUnitStudents тем дольше, чем она больше: 1000 строк — ≈40 с (дольше таймаута HH_TIMEOUT_MS),
+// 250 — ≈10–17 с. Поэтому страницы небольшие и сразу по ROSTER_PARALLEL разом (≈1750 связок — один заход ≈17 с).
+const ROSTER_PAGE = 250, ROSTER_PARALLEL = 8, ROSTER_TTL_MS = Number(process.env.HH_ROSTER_TTL_MS ?? 10 * 60 * 1000);
 exports.rostersInRange = (from, to) => cached(`rr:${from}:${to}`, async () => {
   // dateTo — на год вперёд: связки, которые начнутся позже (BeginDate в будущем, без EndDate), по правилу isCurrent тоже актуальны.
   const until = addDays(to > todayIso() ? to : todayIso(), 366);
   const page = skip => call('GetEdUnitStudents', { statuses: 'Normal,WorkingOff', dateFrom: from, dateTo: until, take: ROSTER_PAGE, skip })
     .then(r => r.EdUnitStudents || []);
-  const rows = await page(0);
-  for (let skip = ROSTER_PAGE, last = rows.length; last === ROSTER_PAGE; skip += ROSTER_PAGE * 4) {   // дальше — по 4 страницы разом
-    const pages = await Promise.all([0, 1, 2, 3].map(i => page(skip + i * ROSTER_PAGE)));
+  const rows = [];
+  for (let skip = 0, last = ROSTER_PAGE; last === ROSTER_PAGE; skip += ROSTER_PAGE * ROSTER_PARALLEL) {
+    const pages = await Promise.all(Array.from({ length: ROSTER_PARALLEL }, (_, i) => page(skip + i * ROSTER_PAGE)));
     for (const p of pages) rows.push(...p);
     last = pages[pages.length - 1].length;
   }
