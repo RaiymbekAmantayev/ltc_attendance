@@ -353,3 +353,73 @@ exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTop
   }, `teacher:${teacher.id}`);
   return exports.push(row.idem_key);
 };
+
+/* ---------------- Удаление отметки из админки ---------------- */
+
+/**
+ * Удаляет отметку целиком: урок снова можно отметить или поставить на него замену. Начисленные коины списываются (иначе
+ * повторная отметка начислит их второй раз), записанные тесты уходят в hh_cleanup — удалить их через API нельзя.
+ * Посещаемость в HollyHop остаётся, её перезапишет новая отметка. Прежняя отметка целиком сохраняется в аудите.
+ */
+exports.remove = async (key, reason, actor = 'admin') => {
+  const text = String(reason || '').trim().slice(0, 500);
+  if (text.length < 5) throw new AppError(422, 'Укажите причину удаления');
+  if (inFlight.has(key)) throw new AppError(409, 'Отметка сейчас отправляется в HollyHop — повторите через минуту');
+  inFlight.add(key);                                                       // пока удаляем, досылка её не трогает
+  try {
+    const row = await Submission.findByKey(key);
+    if (!row) throw new AppError(404, 'Отметка не найдена — возможно, её уже удалили');
+    const old = Submission.parse(row.payload), date = row.lesson_date;
+    const done = new Set(Submission.parse(row.progress) || []);
+
+    // Тесты в HollyHop: сохранённый Id или (старые отметки) поиск по ученику и времени; не нашли — в списке будет без Id.
+    const results = Submission.parse(row.hh_results) || {};
+    const known = Object.values(results).filter(v => v != null);
+    const cleanup = [];
+    const collect = async (stepKey, s, kind, testTypeIds, dateTime, teacherId) => {
+      if (!(stepKey in results) && !done.has(stepKey)) return;
+      const resultId = results[stepKey] ?? await hollihop.findPersonalResult({ clientId: s.id, dateTime, testTypeIds, teacherId, exclude: known }).catch(() => null);
+      cleanup.push({ submissionKey: key, teacherId: row.teacher_id, groupId: row.group_id, date, groupName: row.group_name,
+        studentId: s.id, studentName: s.name, kind, testTypeId: testTypeIds[0], resultId, dateTime });
+    };
+    for (const s of old.students) {
+      if (s.skills) await collect(`r:${s.id}`, s, 'daily', [old.testTypeId], old.dateTime || `${date}T00:00:00`, old.teacherId);
+      if (s.personalSkills && old.personal) {
+        await collect(`p:${s.id}`, s, 'personal', personalTypeIds(old.personal), old.personal.dateTime, old.personal.teacherId);
+      }
+    }
+
+    // Коины списываем до удаления и сразу запоминаем: если HollyHop недоступен, отметка остаётся, а повтор не спишет дважды.
+    const credited = { ...(Submission.parse(row.coins_credited) || {}) };
+    for (const s of old.students) if (!(s.id in credited) && done.has(`c:${s.id}`)) credited[s.id] = coins.forStudent(s, old);
+    const returned = {};
+    for (const [id, value] of Object.entries(credited)) {
+      const amount = Number(value) || 0;
+      if (!amount) continue;
+      try { await hollihop.addCoins(id, -amount); }
+      catch (error) { throw new AppError(502, `Не удалось списать коины в HollyHop, отметка не удалена: ${error.message}`); }
+      credited[id] = 0;
+      returned[id] = amount;
+      await Submission.saveCredited(key, credited);
+    }
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      if (!(await Submission.remove(conn, key, row.revision))) throw new AppError(409, 'Отметку только что изменили — обновите страницу');
+      await EditRequest.closeFor(conn, key, 'Отметка удалена учебным отделом');
+      await HhCleanup.addMany(conn, cleanup);
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback().catch(() => {});
+      throw error;
+    } finally { conn.release(); }
+
+    await Audit.log(row.teacher_id, 'submission_delete', row.group_id, date, {
+      reason: text, key, before: old, status: row.status, cleanup: cleanup.length, coins: returned,
+    }, actor);
+    return { ok: 1, cleanup: cleanup.length };
+  } finally {
+    inFlight.delete(key);
+  }
+};

@@ -68,6 +68,14 @@ exports.lessonDatesChangedSince = async (since, from, to) => (await query(
   `SELECT DISTINCT DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM submissions
    WHERE lesson_date BETWEEN ? AND ? AND (created_at >= ? OR updated_at >= ?) ORDER BY d`, [from, to, since, since])).map(r => r.d);
 
+/** Удаление отметки (в транзакции conn) — только той версии, которую видели: исправленную за это время не трогаем. */
+exports.remove = async (conn, key, revision) =>
+  (await conn.query('DELETE FROM submissions WHERE idem_key = ? AND revision = ?', [key, revision]))[0].affectedRows === 1;
+
+/** Начисленные коины по ученикам — отдельно от хода отправки. */
+exports.saveCredited = (key, credited) =>
+  query('UPDATE submissions SET coins_credited = ? WHERE idem_key = ?', [JSON.stringify(credited), key]);
+
 exports.markForRetry = key => query(
   "UPDATE submissions SET status = 'partial', attempts = 0 WHERE idem_key = ? AND status IN ('attention','partial')", [key]);
 

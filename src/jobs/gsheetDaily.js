@@ -1,7 +1,7 @@
 // Крон: каждый день в GSHEET_DAILY_AT (по умолчанию 23:30, пояс APP_TZ — Asia/Almaty, UTC+5) выгружает тесты в Google Таблицу
 // (services/gsheetDailyService). Проверка раз в минуту. Один запуск за вечер перевыгружает:
 //  • сегодняшний день;
-//  • дни, где с прошлого запуска появились или исправлены отметки (урок отметили позже, тест добавили через «Исправления»):
+//  • дни, где с прошлого запуска появились, исправлены или удалены отметки (урок отметили позже, тест добавили через «Исправления»):
 //    иначе такие тесты в таблицу не попадали — день выгружался один раз в 23:30 своего дня;
 //  • пропущенные дни за последние две недели (сервер лежал, выгрузка упала).
 // Повторная выгрузка дня заменяет его строки на месте (дублей нет). Выгруженный день отмечается в аудите (gsheet_daily):
@@ -33,7 +33,9 @@ async function daysToExport(day) {
   const last = await Audit.lastAt('gsheet_daily', 'cron');
   const since = last ? new Date(new Date(last.replace(' ', 'T') + 'Z').getTime() - 3600e3) : new Date(Date.now() - FIRST_SINCE_HOURS * 3600e3);
   const sinceSql = since.toISOString().slice(0, 19).replace('T', ' ');
-  for (const d of await Submission.lessonDatesChangedSince(sinceSql, addDays(day, -CHANGED_DAYS), day)) if (!reasons.has(d)) reasons.set(d, 'изменения');
+  const window = [sinceSql, addDays(day, -CHANGED_DAYS), day];
+  const changed = [...await Submission.lessonDatesChangedSince(...window), ...await Audit.lessonDatesSince('submission_delete', ...window)];
+  for (const d of changed) if (!reasons.has(d)) reasons.set(d, 'изменения');
   // Пропущенные: в окне нет записи о выгрузке.
   const exported = await Audit.daysWith('gsheet_daily', addDays(day, -CATCH_UP_DAYS), day);
   for (let d = addDays(day, -CATCH_UP_DAYS); d < day; d = addDays(d, 1)) if (!exported.has(d) && !reasons.has(d)) reasons.set(d, 'пропущен');

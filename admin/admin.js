@@ -9,7 +9,7 @@
   const ACTION = {
     save: 'Отметка сохранена', synced: 'Записано в HollyHop', retry: 'Повтор отправки', attention: 'Нужно внимание',
     edit_request: 'Запрос на исправление', edit_approved: 'Исправление одобрено', edit_rejected: 'Исправление отклонено', edit: 'Отметка исправлена',
-    hh_cleanup_done: 'Тест удалён в HollyHop',
+    submission_delete: 'Отметка удалена', hh_cleanup_done: 'Тест удалён в HollyHop',
     teacher_create: 'Сотрудник добавлен', teacher_update: 'Сотрудник изменён', teacher_import: 'Импорт из HollyHop',
     substitution_add: 'Замена назначена', substitution_remove: 'Замена снята', absence_feedback: 'Обратная связь менторов',
     ktp_category_add: 'КТП: категория добавлена', ktp_category_rename: 'КТП: категория переименована', ktp_category_remove: 'КТП: категория удалена',
@@ -340,7 +340,7 @@
           <td class="left">${esc(branchOf(x))}<br><span class="mut">${esc(levelOf(x))}</span></td><td class="left">${esc(x.full_name)}</td>
           <td class="left">${chip(x.status)}${x.last_error ? `<br><span class="mut">${esc(x.last_error)}</span>` : ''}</td>
           <td class="left"><button class="btn ghost sm" data-detail="${i}">${p.students.length} уч.${p.topic ? ' · ' + esc(p.topic.slice(0, 24)) : ''}</button></td>
-          <td class="act">${x.status !== 'done' ? `<button class="btn sm" data-retry="${esc(x.idem_key)}">Повторить</button>` : ''}</td></tr>`; }).join('')}</table></div>
+          <td class="act">${x.status !== 'done' ? `<button class="btn sm" data-retry="${esc(x.idem_key)}">Повторить</button> ` : ''}<button class="btn ghost sm" data-rm-subm="${i}">Удалить отметку</button></td></tr>`; }).join('')}</table></div>
         ${submissions.length ? '' : '<div class="empty">Нет отметок за период</div>'}</div>`;
   };
   on(root, 'change', '#m-from', el => { state.subm.from = el.value; show('subm'); });
@@ -370,6 +370,27 @@
     // Старые отметки ФИО не хранят — берём из состава группы в HollyHop.
     const fillNames = (names = {}) => document.querySelectorAll('[data-hh-name]').forEach(el => { el.textContent = names[el.dataset.hhName] || '—'; });
     if (p.students.some(s => !s.name)) api('/student-names?groupId=' + encodeURIComponent(x.group_id)).then(fillNames).catch(() => fillNames());
+  });
+  on(root, 'click', '[data-rm-subm]', el => {
+    const x = submissions[Number(el.dataset.rmSubm)], at = (parse(x.payload).dateTime || '').slice(11, 16);
+    const body = LTC.modal.open('Удалить отметку?', `
+      <div class="mrow"><span class="k">Группа</span><span class="v">${esc(x.group_name || x.group_id)}</span></div>
+      <div class="mrow"><span class="k">Урок</span><span class="v">${esc([x.lesson_date, at].filter(Boolean).join(' · '))}</span></div>
+      <div class="mrow"><span class="k">Автор</span><span class="v">${esc(x.full_name)}</span></div>
+      <p class="hint">Урок снова станет неотмеченным, и на него можно будет поставить замену. Начисленные за урок коины спишутся. Тесты нужно будет удалить в HollyHop вручную: они появятся в «Исправлениях». Посещаемость в HollyHop останется, пока урок не отметят заново.</p>
+      <textarea id="d-reason" rows="3" maxlength="500" placeholder="Причина удаления (обязательно)" style="width:100%"></textarea>
+      <div class="row" style="margin-top:14px"><button class="btn grow" id="d-go">Удалить отметку</button><button class="btn ghost" data-modal-close>Отмена</button></div>`);
+    $('#d-go', body).onclick = async () => {
+      const reason = $('#d-reason', body).value.trim();
+      if (reason.length < 5) return LTC.toast('Укажите причину удаления', 'bad');
+      $('#d-go', body).disabled = true;
+      try {
+        const r = await api('/submissions/' + encodeURIComponent(x.idem_key), { method: 'DELETE', body: { reason } });
+        LTC.modal.close();
+        LTC.toast('Отметка удалена' + (r.cleanup ? `. Тестов удалить в HollyHop вручную: ${r.cleanup}` : ''), 'good');
+        show('subm');
+      } catch (e) { $('#d-go', body).disabled = false; LTC.toast(e.message, 'bad'); }
+    };
   });
   on(root, 'click', '[data-act="xlsx-subm"]', async el => {
     // Id учеников HollyHop по ClientId — пачками (endpoint принимает до 300 за раз); не получилось — колонка пустая.

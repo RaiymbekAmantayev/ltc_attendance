@@ -143,6 +143,7 @@ exports.studentNames = async (req, res) => {
 };
 
 exports.retrySubmission = async (req, res) => res.json(await submissions.retry(req.params.key, ACTOR));
+exports.removeSubmission = async (req, res) => res.json(await submissions.remove(req.params.key, req.body?.reason, ACTOR));
 exports.listAudit = async (req, res) => res.json(await Audit.latest({ action: req.query.action || null }));
 
 // ── Исправления отметок: запросы преподавателей и тесты, которые надо удалить в HollyHop вручную ──

@@ -25,5 +25,10 @@ exports.daysWith = async (action, from, to) => new Set((await query(
   `SELECT DISTINCT DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM audit_log WHERE action = ? AND lesson_date BETWEEN ? AND ?`,
   [action, from, to])).map(r => r.d));
 
+/** Дни уроков (lesson_date) в периоде, по которым с момента since (часы БД) появились записи action. */
+exports.lessonDatesSince = async (action, since, from, to) => (await query(
+  `SELECT DISTINCT DATE_FORMAT(lesson_date, '%Y-%m-%d') d FROM audit_log
+   WHERE action = ? AND created_at >= ? AND lesson_date BETWEEN ? AND ? ORDER BY d`, [action, since, from, to])).map(r => r.d);
+
 exports.purgeOlderThan = days =>
   query('DELETE FROM audit_log WHERE created_at < NOW() - INTERVAL ? DAY', [days]);

@@ -32,6 +32,7 @@ router.get(API + '/export/:kind', c.exportReport);
 router.get(API + '/student-ids', c.studentIds);
 router.get(API + '/student-names', c.studentNames);
 router.post(API + '/submissions/:key/retry', c.retrySubmission);
+router.delete(API + '/submissions/:key', c.removeSubmission);
 router.get(API + '/audit', c.listAudit);
 
 router.get(API + '/edit-requests', c.listEditRequests);
