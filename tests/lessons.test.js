@@ -250,6 +250,21 @@ test('замена в админке: занятого в это время пр
   assert.deepEqual(Object.keys(await busy('31')).map(Number).sort(), [t1, t3].sort(), 'своя замена в этой же группе — не занятость');
 });
 
+test('закрытые и будущие строки расписания не попадают во время занятия на дату', async () => {
+  // как 1436 в HollyHop: по Id приходят и старые строки — до августа урок был 15:20–16:05, теперь 15:50–16:35
+  const row = (from, to, begin, end) => ({ Weekdays: 21, BeginTime: from, EndTime: to, BeginDate: begin, EndDate: end, TeacherIds: [102], Teacher: 'Смит John' });
+  h.mock.EDUNITS.push({ Id: 9007, Name: 'Moved group', OfficeOrCompanyId: 7, OfficeOrCompanyName: 'Абая', StudentsCount: 5, Vacancies: 5, Level: 'Elementary', Discipline: 'English',
+    ScheduleItems: [row('15:20', '16:05', '2026-08-20', '2026-08-27'), row('15:50', '16:35', '2026-08-30', h.WED), row('17:00', '17:45', '2026-10-15')] });
+  try {
+    const own = (await api.request('GET', `/api/lessons?date=${h.WED}`, { tg: TG.other })).json.find(g => g.id === '9007');
+    assert.equal(own.time, '15:50–16:35');
+    const add = await api.request('POST', '/admin-api/substitutions', { admin: true, body: { group_id: '9007', lesson_date: h.WED, substitute_id: t3, replaced_hh_id: '102' } });
+    assert.equal(add.status, 200, JSON.stringify(add.json));
+    const lesson = (await api.request('GET', `/api/lessons?date=${h.WED}`, { tg: TG.third })).json.find(g => g.id === '9007');
+    assert.equal(lesson.time, '15:50–16:35', 'у заменяющего — действующее время');
+  } finally { h.mock.EDUNITS.splice(h.mock.EDUNITS.findIndex(u => u.Id === 9007), 1); }
+});
+
 test('группа с двумя преподавателями: замена только на слот заменяемого', async () => {
   // как 1317 в HollyHop: по Пн/Ср 10:20–11:05 — иностранец (первой строкой), 09:30–10:15 — местный
   const unit = { Id: 9006, Name: 'Co-teach Elementary', OfficeOrCompanyId: 7, OfficeOrCompanyName: 'Абая', StudentsCount: 5, Vacancies: 5, Level: 'Elementary', Discipline: 'English',

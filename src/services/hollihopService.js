@@ -125,13 +125,18 @@ const hasTeacher = (item, teacherId) => !teacherId || !item.TeacherIds || item.T
 const officeIds = new Map();
 const rememberOffice = (name, id) => { if (name && id != null) officeIds.set(String(name).trim(), String(id)); };
 
+/** Строка расписания действует в эту дату: день недели и период BeginDate…EndDate (по Id группы HollyHop отдаёт и старые, закрытые строки). */
+const itemOnDate = (item, date) => !!(item.Weekdays & weekdayBit(date))
+  && !(dayOf(item.BeginDate) && dayOf(item.BeginDate) > date)
+  && !(dayOf(item.EndDate) && dayOf(item.EndDate) < date);
+
 /** Приводит учебную единицу HollyHop к виду, который нужен кабинету. */
 function toGroup(edUnit, date, teacherId) {
   rememberOffice(edUnit.OfficeOrCompanyName, edUnit.OfficeOrCompanyId);
   const officeId = edUnit.OfficeOrCompanyId ?? officeIds.get(String(edUnit.OfficeOrCompanyName || '').trim());
   const all = edUnit.ScheduleItems || [];
   // Строки дня по времени: у группы бывает несколько слотов с разными преподавателями (09:30 — один, 10:20 — другой).
-  const items = all.filter(item => (!date || item.Weekdays & weekdayBit(date)) && hasTeacher(item, teacherId))
+  const items = all.filter(item => (!date || itemOnDate(item, date)) && hasTeacher(item, teacherId))
     .sort((a, b) => hhmm(a.BeginTime).localeCompare(hhmm(b.BeginTime)));
   const first = items[0] || all[0] || {};
   const last = items.length ? items.reduce((a, b) => (hhmm(b.EndTime) > hhmm(a.EndTime) ? b : a)) : first;
@@ -259,10 +264,7 @@ function lessonsFromEdUnits(edUnits, from, to) {
     }
     for (let date = from; date <= to; date = addDays(date, 1)) {
       for (const item of items) {
-        if (!(item.Weekdays & weekdayBit(date))) continue;
-        if (dayOf(item.BeginDate) && dayOf(item.BeginDate) > date) continue;
-        if (dayOf(item.EndDate) && dayOf(item.EndDate) < date) continue;
-        push(date, item, itemMinutes(item));
+        if (itemOnDate(item, date)) push(date, item, itemMinutes(item));
       }
     }
   }

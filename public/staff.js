@@ -200,15 +200,22 @@
         <div class="msec-title">${esc(t.assignSub)}</div>
         <div class="row">
           <input type="date" id="s-date" class="grow" value="${state.groupsDate}">
-          <select id="s-teacher" class="grow">${staff.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+          <select id="s-teacher" class="grow"><option value="">— ${esc(t.teacher)} —</option>${staff.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
         </div>
         ${freeSlots(g).length > 1 ? `<select id="s-slot" class="block" style="margin-top:8px">${freeSlots(g).map(s => `<option value="${esc(s.teacherId)}">${esc(A.fmt(t.replacesFor, { name: s.teacher }))}${s.time ? ` · ${esc(s.time)}` : ''}</option>`).join('')}</select>` : ''}
-        <button class="btn block" style="margin-top:10px" data-act="assign" data-gid="${esc(gid)}">${esc(t.assign)}</button>`;
+        <button class="btn block" style="margin-top:10px" data-act="assign" data-gid="${esc(gid)}" disabled>${esc(t.assign)}</button>`;
     } catch (e) { body.innerHTML = A.errorBox(e); }
+  });
+  // Заменяющего выбирают явно: пока не выбран, «Назначить» недоступна.
+  document.addEventListener('change', event => {
+    if (event.target.id !== 's-teacher') return;
+    const button = document.querySelector('[data-act="assign"]');
+    if (button) button.disabled = !event.target.value;
   });
   document.addEventListener('click', async event => {
     const el = event.target.closest('[data-act="assign"]');
-    if (!el) return;
+    if (!el || el.disabled || !$('#s-teacher').value) return;
+    el.disabled = true;                                  // повторные клики не отправляют ту же замену ещё раз
     try {
       // кого заменяют: выбранный слот; в группе с одним преподавателем — он сам
       const g = groupsCache.find(x => x.id === el.dataset.gid);
@@ -218,6 +225,7 @@
       LTC.toast(T().subAdded, 'good'); LTC.modal.close();
       if (state.tab === 'groups') rerender();
     } catch (e) { LTC.toast(A.errText(e), 'bad'); }
+    finally { el.disabled = false; }
   });
 
   /* ---------- Преподаватели ---------- */

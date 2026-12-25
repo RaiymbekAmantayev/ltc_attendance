@@ -216,7 +216,7 @@
 
   /* ---------- Замены ---------- */
   // Кто занят во время выбранного занятия: { teacherId: [{group, time}] } — такого назначить нельзя.
-  let subTeachers = [], busy = {}, subGroups = [];
+  let subTeachers = [], busy = {}, subGroups = [], assigning = false;
   state.subsF = { city: '', level: '' };
   const busyText = list => 'занят ' + list.map(x => `${x.time} · ${x.group}`).join('; ');
   views.subs = async () => {
@@ -228,7 +228,7 @@
         <p class="hint">Заменяющий увидит группу только в этот день. Если в группе два преподавателя, выберите строку того, кого заменяют: замена только на его время. В журнале фиксируется реальный автор отметки.</p>
         <div class="toolbar"><input type="date" id="s-date" value="${LTC.localToday()}"><span id="s-filters" class="row"></span></div>
         <div class="toolbar"><select id="s-group" class="grow"></select><select id="s-teacher" class="grow"></select>
-        <button class="btn" data-act="add-sub">Назначить</button></div>
+        <button class="btn" data-act="add-sub" disabled>Назначить</button></div>
         <div id="s-main" class="hint"></div>
         <div id="s-busy" class="err" hidden></div></div>
       <div class="card"><div class="card-title">Последние замены</div>
@@ -259,7 +259,7 @@
     const rows = list.flatMap(g => (g.slots?.length ? g.slots : [{ teacherId: '', teacher: g.teacher, time: g.time }])
       .map(s => ({ value: `${g.id}|${s.teacherId}`, label: `${[g.name, g.branch, g.level, s.time].filter(Boolean).join(' · ')}${s.teacher ? ` — ${s.teacher}` : ''}` })));
     select.innerHTML = rows.length
-      ? rows.map(r => `<option value="${esc(r.value)}">${esc(r.label)}</option>`).join('')
+      ? '<option value="">— выберите группу —</option>' + rows.map(r => `<option value="${esc(r.value)}">${esc(r.label)}</option>`).join('')
       : `<option value="">${subGroups.length ? 'нет групп по фильтру' : 'в этот день занятий нет'}</option>`;
     if (rows.some(r => r.value === chosen)) select.value = chosen;
     loadBusy();
@@ -285,20 +285,21 @@
       try { busy = await api(`/substitutions/busy?date=${date}&group=${encodeURIComponent(group)}&teacher=${encodeURIComponent(teacher)}`); }
       catch (e) { LTC.toast('Не удалось проверить занятость: ' + e.message, 'bad'); }
     }
-    select.innerHTML = subTeachers.map(t => busy[t.id]
+    if (chosenSlot().group !== group || chosenSlot().teacher !== teacher || $('#s-date')?.value !== date) return;   // пока ждали, выбрали другое
+    select.innerHTML = '<option value="">— выберите заменяющего —</option>' + subTeachers.map(t => busy[t.id]
       ? `<option value="${t.id}" class="busy">${esc(t.full_name)} — ${esc(busyText(busy[t.id]))}</option>`
       : `<option value="${t.id}">${esc(t.full_name)}</option>`).join('');
     if (chosen) select.value = chosen;
     paintBusy();
   }
-  /** Выбран занятый преподаватель — ошибка под списком, кнопка «Назначить» недоступна. */
+  /** «Назначить» доступна, только когда выбраны группа и свободный преподаватель и предыдущий запрос завершён. */
   function paintBusy() {
     const box = $('#s-busy'), select = $('#s-teacher');
     if (!box || !select) return;   // ушли с вкладки, пока ждали ответ
     const list = busy[select.value];
     box.hidden = !list;
     box.textContent = list ? `Нельзя выбрать этого преподавателя: на это время есть занятие (${busyText(list)})` : '';
-    $('[data-act="add-sub"]').disabled = !!list;
+    $('[data-act="add-sub"]').disabled = !!list || assigning || !$('#s-group')?.value || !select.value;
   }
   on(root, 'change', '#s-date', loadGroups);
   on(root, 'change', '#s-city', el => { state.subsF.city = el.value; paintSubGroups(); });
@@ -306,10 +307,12 @@
   on(root, 'change', '#s-group', loadBusy);
   on(root, 'change', '#s-teacher', paintBusy);
   on(root, 'click', '[data-act="add-sub"]', async () => {
-    if (busy[$('#s-teacher').value]) return paintBusy();
     const { group, teacher } = chosenSlot();
-    try { await api('/substitutions', { method: 'POST', body: { group_id: group, lesson_date: $('#s-date').value, substitute_id: $('#s-teacher').value, replaced_hh_id: teacher || null } }); LTC.toast('Замена назначена', 'good'); show('subs'); }
+    if (assigning || !group || !$('#s-teacher').value || busy[$('#s-teacher').value]) return paintBusy();
+    assigning = true; paintBusy();                       // повторные клики не отправляют ту же замену ещё раз
+    try { await api('/substitutions', { method: 'POST', body: { group_id: group, lesson_date: $('#s-date').value, substitute_id: $('#s-teacher').value, replaced_hh_id: teacher || null } }); LTC.toast('Замена назначена', 'good'); state.subsF = { city: '', level: '' }; show('subs'); }
     catch (e) { LTC.toast(e.message, 'bad'); }
+    finally { assigning = false; paintBusy(); }
   });
   on(root, 'click', '[data-rm-sub]', async el => { await api('/substitutions/' + el.dataset.rmSub, { method: 'DELETE' }); show('subs'); });
 
