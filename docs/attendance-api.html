@@ -148,7 +148,7 @@ table.wrap td:first-child { white-space: normal; }
   <thead><tr><th>Параметр</th><th>Описание</th></tr></thead>
   <tbody>
     <tr><td><code>date_from</code>, <code>date_to</code></td><td>период по дате урока, <code>YYYY-MM-DD</code>, не длиннее 366 дней</td></tr>
-    <tr><td><code>updated_since</code></td><td>только записи, появившиеся с этого момента: <code>2026-11-14T08:00:00Z</code>, <code>2026-11-14T13:00:00+05:00</code> или <code>2026-11-14</code> (= 00:00 UTC). Время без часового пояса → 400</td></tr>
+    <tr><td><code>updated_since</code></td><td>только записи, появившиеся или исправленные с этого момента: <code>2026-11-14T08:00:00Z</code>, <code>2026-11-14T13:00:00+05:00</code> или <code>2026-11-14</code> (= 00:00 UTC). Время без часового пояса → 400</td></tr>
     <tr><td><code>hollyhop_client_id</code></td><td>один ученик</td></tr>
     <tr><td><code>group_id</code></td><td>группа (= EdUnit HollyHop)</td></tr>
     <tr><td><code>teacher_id</code>, <code>hollyhop_teacher_id</code></td><td>преподаватель</td></tr>
@@ -192,9 +192,10 @@ table.wrap td:first-child { white-space: normal; }
     <tr><td><code>ktp_topic_id</code></td><td>id темы из КТП, если тема выбрана из плана</td></tr>
     <tr><td><code>has_extra_test</code></td><td>ученик писал доп. тест на этом уроке; он есть в <code>/tests</code> с <code>test_id</code> = <code>record_id</code></td></tr>
     <tr><td><code>absence_reason</code>, <code>comment</code></td><td>всегда <code>null</code> — в кабинете не ведутся (раздел 7)</td></tr>
-    <tr><td><code>updated_at</code></td><td>когда отметка попала в кабинет (UTC). После сохранения отметки не меняются</td></tr>
+    <tr><td><code>updated_at</code></td><td>когда отметка попала в кабинет, а у исправленной — время исправления (UTC)</td></tr>
   </tbody>
 </table>
+<p class="small">«Пустой урок» индивидуального занятия (ученик не пришёл и не предупредил) приходит как обычный пропуск: <code>attendance: "absent"</code>, баллы <code>null</code>. Отдельного признака в API нет.</p>
 
 <h3><span class="method">GET</span><span class="path">/tests</span><span class="tz">ТЗ 4.5</span></h3>
 <p>Доп. (персональные) тесты, отмеченные на уроке. Ежедневный тест (ДЗ, активность, поведение) — в <code>/lessons</code>. Параметры — как у <code>/lessons</code> (кроме <code>attendance</code>), плюс <code>test_category_id</code>.</p>
@@ -222,7 +223,7 @@ table.wrap td:first-child { white-space: normal; }
   <thead><tr><th>test_category_id</th><th>test_type</th><th>Типы (test_name)</th></tr></thead>
   <tbody>
     <tr><td class="num">1</td><td>Progress Test</td><td>Progress Test</td></tr>
-    <tr><td class="num">4</td><td>Final Test</td><td>Final Test</td></tr>
+    <tr><td class="num">4</td><td>Final Test</td><td>Final Test (тип 4); Beginner (End of Course) (тип 116)</td></tr>
     <tr><td class="num">6</td><td>Entry test</td><td>Elementary … Advanced</td></tr>
     <tr><td class="num">5</td><td>Revise&amp;Check</td><td>по двум главам / Advanced / Upper-Intermediate</td></tr>
     <tr><td class="num">45</td><td>File Test NEF</td><td>File 1 … File 12</td></tr>
@@ -232,9 +233,15 @@ table.wrap td:first-child { white-space: normal; }
     <tr><td class="num">48</td><td>Language Test</td><td>Общий (тип 151)</td></tr>
     <tr><td class="num">49</td><td>Mid-Year Test</td><td>Общий (тип 152)</td></tr>
     <tr><td class="num">50</td><td>End-of-Year Test</td><td>Общий (тип 153)</td></tr>
+    <tr><td class="num">51</td><td>Go Getter</td><td>Check Yourself (тип 154)</td></tr>
+    <tr><td class="num">52</td><td>Solutions</td><td>Short Unit Test (155); Progress Test (156); Cumulative test Unit 1-5 (157), Unit 5-9 (158), Unit 1-9 (159)</td></tr>
   </tbody>
 </table>
 <p class="small">Навыки и максимумы каждого типа — в <code>GET /meta</code> → <code>test_categories</code>.</p>
+<ul>
+  <li>Определяйте тип по паре <code>test_category_id</code> + <code>test_type_id</code>: названия повторяются (<code>Progress Test</code> есть и в категории 1, и в Solutions).</li>
+  <li>У Progress Test категории 1 в <code>skills</code>, <code>score</code> и <code>max_score</code> входит служебный навык Attendance (<code>skill_id</code> 21, максимум 2). В отчётах админки он не учитывается, поэтому проценты там могут отличаться.</li>
+</ul>
 
 <h3><span class="method">GET</span><span class="path">/students</span><span class="tz">ТЗ 4.1</span></h3>
 <p>Ученики, у которых был хотя бы один урок в кабинете за окно (по умолчанию 60 дней). Текущая группа — та, где был последний урок; основной преподаватель — тот, у кого больше всего уроков с учеником в этой группе.</p>
@@ -361,7 +368,8 @@ S.headers[<span class="s">"Authorization"</span>] = f<span class="s">"Bearer {os
   <li>Следующий запуск: <code>updated_since</code> = сохранённое значение <b>минус 5 минут</b> (запас на отметки, которые сохранялись во время выгрузки).</li>
   <li>Записи <b>upsert-ите по <code>record_id</code> / <code>test_id</code></b>: из-за запаса часть придёт повторно.</li>
 </ol>
-<p class="small">Отметки после сохранения не редактируются, поэтому <code>updated_at</code> — время появления записи. Об удалении отметки (учебный отдел, вручную) API не сообщает: запись перестаёт приходить.</p>
+<p class="small">Отметку можно исправить после одобрения учебного отдела: тогда <code>updated_at</code> меняется и запись снова приходит по <code>updated_since</code>, поэтому upsert обязателен.</p>
+<p class="small">Об удалениях API не сообщает, запись просто перестаёт приходить. Так бывает, когда учебный отдел удалил отметку или при исправлении убрали доп. тест. Чтобы убрать такие записи у себя, время от времени перезагружайте период целиком и удаляйте то, чего в ответе больше нет.</p>
 
 <h3>4.3 Точечный запрос по ученику (бот-куратор, «Мой профиль»)</h3>
 <pre><code>GET /students?hollyhop_client_id=801                       <span class="c">→ группа, уровень, преподаватель</span>
