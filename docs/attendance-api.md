@@ -152,7 +152,7 @@ curl -s -H "Authorization: Bearer $ATT_TOKEN" \
 Навыки и максимумы каждого типа — в `GET /meta` → `test_categories`.
 
 - Определяйте тип по паре `test_category_id` + `test_type_id`: названия повторяются (`Progress Test` есть и в категории 1, и в Solutions).
-- У Progress Test категории 1 в `skills`, `score` и `max_score` входит служебный навык Attendance (`skill_id` 21, максимум 2). В отчётах админки он не учитывается, поэтому проценты там могут отличаться.
+- Служебный навык Attendance у Progress Test категории 1 не отдаётся и не входит в `score`, `max_score` и `percent` — так же, как в отчётах админки.
 
 ### 3.3 `GET /students` — справочник учеников
 

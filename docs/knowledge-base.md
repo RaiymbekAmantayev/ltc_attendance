@@ -400,7 +400,6 @@ ID навыков: 1 Listening, 2 Reading, 3 Grammar, 4 Vocabulary, 5 Pronunciat
 **Расхождения в документации и отчётах**
 - `docs/attendance-api.pdf` устарел: берите `.md` или `.html`.
 - `README.md`: перечень доп. тестов неполный.
-- `/attendance-api/v1/tests` у Progress Test (категория 1) учитывает служебный Attendance в баллах, отчёты админки — нет.
 
 **Не проверено на живых данных** (на момент последних чатов)
 - Списание коинов при удалении отметки с настоящим HollyHop.
