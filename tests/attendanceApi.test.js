@@ -262,16 +262,3 @@ test('teachers: справочник с HollyHop ID, типом, без Telegram
   assert.deepEqual((await GET('/teachers?branch=' + encodeURIComponent('Хайвилл'))).json.data.map(t => t.hollyhop_teacher_id), ['202']);
   assert.equal((await GET('/teachers?active=maybe')).status, 400);
 });
-
-/* ---------------- служебные навыки ---------------- */
-
-test('tests и meta: Attendance у Progress Test не входит в баллы, максимум и навыки — как в отчётах админки', async () => {
-  await ins('S6', t1, '84', 'G84', 'Абая', d(-2), { topic: 'Progress', homework: 'x', testTypeId: 132, teacherId: 201,
-    personal: { categoryId: 1, testTypeId: 1 },
-    students: [{ id: '806', name: 'Ерлан', status: 'present', skills: daily132(5, 5, 5), personalSkills: { 1: 10, 2: 15, 3: 30, 4: 30, 5: 15, 6: 10, 7: 10, 21: 2 } }] });
-  const [t] = (await GET('/tests?hollyhop_client_id=806')).json.data;
-  assert.deepEqual([t.score, t.max_score, t.percent], [120, 150, 80]);
-  assert.deepEqual(t.skills.map(k => k.skill_id), [1, 2, 3, 4, 5, 6, 7]);
-  const type = (await GET('/meta')).json.test_categories.find(c => c.test_category_id === 1).types[0];
-  assert.deepEqual([type.max_score, type.skills.some(k => k.skill_id === 21)], [150, false]);
-});

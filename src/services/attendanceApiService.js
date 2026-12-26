@@ -164,19 +164,14 @@ exports.lessons = q => {
 
 /* ---------------- 4.5 Результаты тестов (доп. тесты) ---------------- */
 
-/** Навыки типа, которые входят в результат: служебные (report: false, Attendance) не отдаём — как в отчётах админки. */
-const reported = type => type.skills.filter(k => k.report !== false);
-
 exports.tests = q => {
   const category = str(q, 'test_category_id', DIGITS);
   return pageRecords(q, (row, p, s) => {
     if (!s.personalSkills || !p.personal) return null;
     if (category && String(p.personal.categoryId) !== category) return null;
     const found = personalTests.find(p.personal.categoryId, p.personal.testTypeId);
-    const skillDefs = found ? reported(found.type) : [];
-    const hidden = new Set((found?.type.skills || []).filter(k => k.report === false).map(k => String(k.id)));
-    const values = Object.entries(s.personalSkills).filter(([id]) => !hidden.has(id));
-    const score = round(values.reduce((a, [, v]) => a + Number(v || 0), 0));
+    const skillDefs = found ? found.type.skills : [];
+    const score = round(Object.values(s.personalSkills).reduce((a, v) => a + Number(v || 0), 0));
     const max = found ? skillDefs.reduce((a, k) => a + k.max, 0) : null;
     return {
       test_id: `${row.id}:${s.id}`,
@@ -188,7 +183,7 @@ exports.tests = q => {
       test_type_id: found ? found.type.id : Number(p.personal.testTypeId),
       test_name: found ? found.type.name : null,
       score, max_score: max, percent: max ? round(score / max * 100, 1) : null,
-      skills: values.map(([id, v]) => {
+      skills: Object.entries(s.personalSkills).map(([id, v]) => {
         const k = skillDefs.find(x => String(x.id) === id);
         return { skill_id: Number(id), name: k ? k.name : null, score: v == null ? null : Number(v), max: k ? k.max : null };
       }),
@@ -346,7 +341,7 @@ exports.meta = ({ ratePerMin, maxConcurrent }) => ({
   },
   test_categories: personalTests.categories.map(c => ({
     test_category_id: c.id, name: c.name,
-    types: c.types.map(t => ({ test_type_id: t.id, name: t.name, max_score: reported(t).reduce((a, k) => a + k.max, 0), skills: reported(t).map(k => ({ skill_id: k.id, name: k.name, max: k.max })) })),
+    types: c.types.map(t => ({ test_type_id: t.id, name: t.name, max_score: t.skills.reduce((a, k) => a + k.max, 0), skills: t.skills.map(k => ({ skill_id: k.id, name: k.name, max: k.max })) })),
   })),
   not_available: { absence_reason: 'не ведётся в кабинете', comment: 'свободного комментария нет', recommendations: 'в кабинете нет поля рекомендаций', schedule: 'берите в HollyHop по hollyhop_edunit_id' },
   limits: { requests_per_minute_per_ip: ratePerMin, max_concurrent_requests: maxConcurrent, page_limit_max: LIMIT.max, page_limit_default: LIMIT.def, max_period_days: MAX_SPAN_DAYS, directory_max_days: DIR_MAX_DAYS, directory_cache_seconds: Math.round(DIR_CACHE_MS / 1000) },

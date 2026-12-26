@@ -240,7 +240,7 @@ table.wrap td:first-child { white-space: normal; }
 <p class="small">Навыки и максимумы каждого типа — в <code>GET /meta</code> → <code>test_categories</code>.</p>
 <ul>
   <li>Определяйте тип по паре <code>test_category_id</code> + <code>test_type_id</code>: названия повторяются (<code>Progress Test</code> есть и в категории 1, и в Solutions).</li>
-  <li>Служебный навык Attendance у Progress Test категории 1 не отдаётся и не входит в <code>score</code>, <code>max_score</code> и <code>percent</code> — так же, как в отчётах админки.</li>
+  <li>У Progress Test категории 1 в <code>skills</code>, <code>score</code> и <code>max_score</code> входит служебный навык Attendance (<code>skill_id</code> 21, максимум 2). В отчётах админки он не учитывается, поэтому проценты там могут отличаться.</li>
 </ul>
 
 <h3><span class="method">GET</span><span class="path">/students</span><span class="tz">ТЗ 4.1</span></h3>
