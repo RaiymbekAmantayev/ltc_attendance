@@ -62,16 +62,16 @@ test('обзор: фильтр по городу, уроки без отметк
   const insert = (group, branch, students, extra = {}) => h.db.query(
     `INSERT INTO submissions (idem_key, teacher_id, group_id, group_name, branch, lesson_date, slot, payload, progress, status) VALUES (?,?,?,?,?,?,?,?,?,?)`,
     [h.uuid(), t, group, `G${group}`, branch, '2026-10-12', 1, JSON.stringify({ topic: 'x', students, ...extra }), '[]', 'done']);
-  // Понедельник 12.10: в демо-HollyHop у Абая (офис 7 — Алматы) уроки 9001, 9003, 9005, 31; у Хайвилла (Астана) — 9002.
+  // Понедельник 12.10: в демо-HollyHop у Абая (офис 7 — Онлайн) уроки 9001, 9003, 9005, 31; у Хайвилла (Астана) — 9002.
   await insert('9001', 'Абая', [{ id: '1', status: 'present', personalSkills: score(1) }, { id: '2', status: 'present', personalSkills: score(0.5) }],
     { personal: { categoryId: 1, testTypeId: 1 } });
   await insert('9002', 'Хайвилл', [{ id: '3', status: 'absent' }]);
   const get = async url => (await api.request('GET', `/admin-api/${url}`, { admin: true })).json;
   const range = 'from=2026-10-12&to=2026-10-12';
 
-  const almaty = await get(`overview?${range}&city=${encodeURIComponent('Алматы')}`);
-  assert.deepEqual([almaty.kpi.lessonsMarked, almaty.attendance.present, almaty.attendance.absent], [1, 2, 0]);
-  const { byCategory, ...total } = almaty.kpi.personalTests;
+  const online = await get(`overview?${range}&city=${encodeURIComponent('Онлайн')}`);
+  assert.deepEqual([online.kpi.lessonsMarked, online.attendance.present, online.attendance.absent], [1, 2, 0]);
+  const { byCategory, ...total } = online.kpi.personalTests;
   assert.deepEqual(total, { count: 2, good: 1, rate: 50 });
   assert.deepEqual(byCategory.map(c => c.name), personalTests.categories.map(c => c.name), 'карточка на каждую категорию');
   assert.deepEqual(byCategory.find(c => c.id === 1), { id: 1, name: 'Progress Test', count: 2, good: 1, rate: 50 });
@@ -80,7 +80,7 @@ test('обзор: фильтр по городу, уроки без отметк
   assert.deepEqual([astana.kpi.lessonsMarked, astana.attendance.absent, astana.kpi.personalTests.count], [1, 1, 0]);
   assert.equal((await get(`overview?${range}`)).kpi.lessonsMarked, 2);
 
-  assert.deepEqual(await get(`overview/unmarked?${range}&city=${encodeURIComponent('Алматы')}`), { expected: 4, marked: 1, unmarked: 3 });
+  assert.deepEqual(await get(`overview/unmarked?${range}&city=${encodeURIComponent('Онлайн')}`), { expected: 4, marked: 1, unmarked: 3 });
   assert.deepEqual(await get(`overview/unmarked?${range}&city=${encodeURIComponent('Астана')}`), { expected: 1, marked: 1, unmarked: 0 });
   assert.deepEqual(await get(`overview/unmarked?${range}`), { expected: 5, marked: 2, unmarked: 3 });
 

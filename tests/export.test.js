@@ -169,7 +169,7 @@ test('тесты → по преподавателям и посещаемост
   const onlySmith = (await get(`/admin-api/export/tests?${range}&teacher=${foreign}`)).json;
   assert.deepEqual([onlySmith.byTeacher, onlySmith.sheets.length, onlySmith.filters.teacher], [[], 0, String(foreign)]);
   assert.deepEqual([onlySmith.attendance.scopes[0].students, onlySmith.attendance.scopes[0].counts.one], [2, 2]);   // Аня и Вика — по пропуску у Smith
-  const abaya = (await get(`/admin-api/export/tests?${range}&city=${encodeURIComponent('Алматы')}`)).json;
+  const abaya = (await get(`/admin-api/export/tests?${range}&city=${encodeURIComponent('Онлайн')}`)).json;
   assert.deepEqual([abaya.byTeacher.length, abaya.attendance.scopes[0].students, abaya.options.teachers.length], [0, 0, 2]);
   assert.equal((await get(`/admin-api/export/tests?${range}&level=${encodeURIComponent('—')}`)).json.byTeacher.length, 1);
 });

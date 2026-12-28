@@ -83,7 +83,7 @@
   /* ---------- Обзор ---------- */
   let teacherStats = [];
   state.city = '';
-  const CITIES = ['Алматы', 'Астана'];
+  const CITIES = ['Онлайн', 'Астана'];
   const cityQs = () => (state.city ? `&city=${encodeURIComponent(state.city)}` : '');
   views.overview = async () => {
     const [ov, today, ts] = await Promise.all([api('/overview?' + qs() + cityQs()), api('/today?' + cityQs().slice(1)), api('/teacher-stats?' + qs() + cityQs())]);

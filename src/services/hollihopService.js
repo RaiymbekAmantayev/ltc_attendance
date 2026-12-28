@@ -359,7 +359,7 @@ exports.teachers = async () => {
 
 /**
  * Город по названию филиала (у отметок в БД хранится только название): офисы из GetOffices + запомненные из других ответов.
- * Возвращает функцию name → «Алматы» / «Астана»; без названия — «—». Список офисов кэшируется на 10 минут.
+ * Возвращает функцию name → «Онлайн» / «Астана»; без названия — «—». Список офисов кэшируется на 10 минут.
  */
 let officesLoaded = { until: 0 };
 exports.cityResolver = async () => {
@@ -373,7 +373,10 @@ exports.cityResolver = async () => {
       officesLoaded = { until: Date.now() + 60 * 1000 };
     }
   }
-  return name => (String(name || '').trim() ? cities.of(officeIds.get(String(name).trim())) : cities.NONE);
+  return name => {
+    const key = String(name || '').trim();
+    return key ? cities.of(officeIds.get(key) ?? cities.formerOffices.get(key)) : cities.NONE;
+  };
 };
 
 /* ---------------- Запись ---------------- */

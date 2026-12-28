@@ -5,6 +5,7 @@ const AbsenceFeedback = require('../models/absenceFeedbackModel');
 const Audit = require('../models/auditModel');
 const { AppError } = require('../middleware/errorHandler');
 const { isDate } = require('../lib/date');
+const cities = require('../config/cities');
 
 const ACTOR = 'mentors';
 const MAX_ITEMS = 1000;
@@ -14,7 +15,7 @@ const MAX_DAYS = 366;
 exports.absences = async (req, res) => {
   const { from, to } = req.query;
   exportService.period(from, to, MAX_DAYS);
-  const filters = { city: String(req.query.city || ''), level: String(req.query.level || ''), teacher: String(req.query.teacher || '') };
+  const filters = { city: cities.fromQuery(req.query.city), level: String(req.query.level || ''), teacher: String(req.query.teacher || '') };
   const all = (await studentReports.attendance(from, to, filters)).scopes[0];
   res.json({
     from, to, total: all.rows.length,

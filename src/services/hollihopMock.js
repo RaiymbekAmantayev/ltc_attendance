@@ -74,7 +74,7 @@ async function respond(method, payload) {
         { StudentClientId: unit.Id * 100 + 99, StudentName: 'Без Даты Начала' });
       return ok({ EdUnitStudents: rows });
     }
-    case 'GetOffices':                                           // Абая (7) — Алматы, Хайвилл (3) — Астана
+    case 'GetOffices':                                           // Абая (7) — Онлайн, Хайвилл (3) — Астана
       return ok({ Offices: [{ Id: 7, Name: 'Абая' }, { Id: 3, Name: 'Хайвилл' }] });
     case 'GetTeachers':
       return ok({ Teachers: TEACHERS });
