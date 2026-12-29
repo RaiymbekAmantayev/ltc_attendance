@@ -299,6 +299,7 @@
       const editing = !!submitted && edit?.status === 'approved';     // запрос одобрен — отметку можно исправить
       state.group.editing = editing;
       state.group.students = students;
+      state.group.individual = !!individual;
       const readOnly = !!saved && !editing;
       const byId = id => saved?.students.find(s => s.id === id) || {};
       const status = queuedItem && !submitted ? 'pending' : submitted?.status;
@@ -413,7 +414,11 @@
     return { students, personal, personalName };
   }
 
-  function confirmSave() {
+  /** warned: преподаватель уже ответил, что ученик предупредил, — подсказку про пустой урок не повторяем. */
+  function confirmSave({ warned = false } = {}) {
+    // Индив, все «Пропуск»: предлагаем «Пустой урок» до проверки темы и ДЗ — ему они не нужны.
+    const cards = $$('.scard');
+    if (!warned && state.group.individual && cards.length && cards.every(c => c.dataset.status === 'absent')) return confirmEmptyLesson({ offer: true });
     const t = T(), result = collect();
     if (result.error) {
       LTC.toast(result.error, 'bad');
@@ -441,12 +446,18 @@
     };
   }
 
-  /** «Пустой урок» индива: ученик не пришёл и не предупредил — пропуск без теста, урок засчитывается на 50 %. */
-  function confirmEmptyLesson() {
+  /**
+   * «Пустой урок» индива: ученик не пришёл и не предупредил — пропуск без теста, урок засчитывается на 50 %.
+   * offer — открыто из «Сохранить» как подсказка: можно выбрать обычную отметку, если ученик предупредил.
+   */
+  function confirmEmptyLesson({ offer = false } = {}) {
     const t = T(), g = state.group;
     const body = LTC.modal.open(t.emptyLesson, `
-      <div class="callout">${esc(t.emptyLessonConfirm)}</div>
-      <div class="row"><button class="btn ghost grow" data-modal-close>${esc(t.cancel)}</button><button class="btn grow" id="confirm">${esc(t.confirmYes)}</button></div>`);
+      <div class="callout">${esc(offer ? t.emptyLessonOffer : t.emptyLessonConfirm)}</div>
+      ${offer ? `<button class="btn block" id="confirm">${esc(t.emptyLessonChip)}</button>
+        <button class="btn ghost block" id="warned" style="margin-top:8px">${esc(t.emptyLessonWarned)}</button>`
+    : `<div class="row"><button class="btn ghost grow" data-modal-close>${esc(t.cancel)}</button><button class="btn grow" id="confirm">${esc(t.confirmYes)}</button></div>`}`);
+    if (offer) $('#warned', body).onclick = () => { LTC.modal.close(); confirmSave({ warned: true }); };
     const fields = { groupId: g.id, date: state.date, topic: $('#topic').value.trim(), homework: $('#homework').value.trim(),
       ktpTopicId: Number($('#ktp')?.value) || null, personal: null, emptyLesson: true,
       students: g.students.map(s => ({ id: s.id, status: 'absent', skills: null, personalSkills: null })) };
@@ -561,8 +572,8 @@
     paintKtpInfo();
   });
   on(root, 'change', '#ptype', () => $$('.scard').forEach(card => paintPersonal(card)));
-  on(root, 'click', '#save', confirmSave);
-  on(root, 'click', '#empty-lesson', confirmEmptyLesson);
+  on(root, 'click', '#save', () => confirmSave());
+  on(root, 'click', '#empty-lesson', () => confirmEmptyLesson());
   on(root, 'click', '[data-act="edit-request"]', requestEdit);
   // Из профиля: открыть урок (там — запрос на исправление). «Назад» вернёт к занятиям этого дня.
   on(root, 'click', '[data-open-group]', el => {
