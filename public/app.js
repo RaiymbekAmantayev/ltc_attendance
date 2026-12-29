@@ -414,11 +414,10 @@
     return { students, personal, personalName };
   }
 
-  /** warned: преподаватель уже ответил, что ученик предупредил, — подсказку про пустой урок не повторяем. */
-  function confirmSave({ warned = false } = {}) {
-    // Индив, все «Пропуск»: предлагаем «Пустой урок» до проверки темы и ДЗ — ему они не нужны.
+  function confirmSave() {
+    // Индив, все «Пропуск» — это всегда «Пустой урок» (50 %): тема и ДЗ не нужны, поэтому до их проверки.
     const cards = $$('.scard');
-    if (!warned && state.group.individual && cards.length && cards.every(c => c.dataset.status === 'absent')) return confirmEmptyLesson({ offer: true });
+    if (state.group.individual && cards.length && cards.every(c => c.dataset.status === 'absent')) return confirmEmptyLesson();
     const t = T(), result = collect();
     if (result.error) {
       LTC.toast(result.error, 'bad');
@@ -446,18 +445,12 @@
     };
   }
 
-  /**
-   * «Пустой урок» индива: ученик не пришёл и не предупредил — пропуск без теста, урок засчитывается на 50 %.
-   * offer — открыто из «Сохранить» как подсказка: можно выбрать обычную отметку, если ученик предупредил.
-   */
-  function confirmEmptyLesson({ offer = false } = {}) {
+  /** «Пустой урок» индива: ученик не пришёл — пропуск без теста, урок засчитывается на 50 %. */
+  function confirmEmptyLesson() {
     const t = T(), g = state.group;
     const body = LTC.modal.open(t.emptyLesson, `
-      <div class="callout">${esc(offer ? t.emptyLessonOffer : t.emptyLessonConfirm)}</div>
-      ${offer ? `<button class="btn block" id="confirm">${esc(t.emptyLessonChip)}</button>
-        <button class="btn ghost block" id="warned" style="margin-top:8px">${esc(t.emptyLessonWarned)}</button>`
-    : `<div class="row"><button class="btn ghost grow" data-modal-close>${esc(t.cancel)}</button><button class="btn grow" id="confirm">${esc(t.confirmYes)}</button></div>`}`);
-    if (offer) $('#warned', body).onclick = () => { LTC.modal.close(); confirmSave({ warned: true }); };
+      <div class="callout">${esc(t.emptyLessonConfirm)}</div>
+      <div class="row"><button class="btn ghost grow" data-modal-close>${esc(t.cancel)}</button><button class="btn grow" id="confirm">${esc(t.confirmYes)}</button></div>`);
     const fields = { groupId: g.id, date: state.date, topic: $('#topic').value.trim(), homework: $('#homework').value.trim(),
       ktpTopicId: Number($('#ktp')?.value) || null, personal: null, emptyLesson: true,
       students: g.students.map(s => ({ id: s.id, status: 'absent', skills: null, personalSkills: null })) };

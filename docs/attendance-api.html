@@ -195,7 +195,7 @@ table.wrap td:first-child { white-space: normal; }
     <tr><td><code>updated_at</code></td><td>когда отметка попала в кабинет, а у исправленной — время исправления (UTC)</td></tr>
   </tbody>
 </table>
-<p class="small">«Пустой урок» индивидуального занятия (ученик не пришёл и не предупредил) приходит как обычный пропуск: <code>attendance: "absent"</code>, баллы <code>null</code>. Отдельного признака в API нет.</p>
+<p class="small">«Пустой урок» индивидуального занятия (ученик не пришёл) приходит как обычный пропуск: <code>attendance: "absent"</code>, баллы <code>null</code>. Отдельного признака в API нет.</p>
 
 <h3><span class="method">GET</span><span class="path">/tests</span><span class="tz">ТЗ 4.5</span></h3>
 <p>Доп. (персональные) тесты, отмеченные на уроке. Ежедневный тест (ДЗ, активность, поведение) — в <code>/lessons</code>. Параметры — как у <code>/lessons</code> (кроме <code>attendance</code>), плюс <code>test_category_id</code>.</p>

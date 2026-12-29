@@ -69,14 +69,15 @@ function pickPersonal(raw) {
 }
 
 /**
- * «Пустой урок» индива: ученик не пришёл и не предупредил — урок засчитывается преподавателю на 50 % (lessonUnitsService).
+ * «Пустой урок» индива: ученик не пришёл — урок засчитывается преподавателю на 50 % (lessonUnitsService).
  * Только для индивидуальных занятий; все ученики — пропуск, тесты и ДЗ не нужны. Возвращает true/false.
+ * Индив, где у всех пропуск, — всегда пустой урок, даже если признак не прислали (старая версия мини-аппа).
  */
-function wantsEmptyLesson(raw, group) {
-  if (raw !== true) return false;
-  if (!group?.individual) throw new AppError(422, 'empty_not_individual');
-  return true;
+function wantsEmptyLesson(raw, group, students) {
+  if (raw === true && !group?.individual) throw new AppError(422, 'empty_not_individual');
+  return raw === true || (!!group?.individual && allAbsent(students));
 }
+const allAbsent = list => list.length > 0 && list.every(s => s.status === 'absent');
 const asAbsent = list => list.map(s => ({ ...s, status: 'absent', skills: null, personalSkills: null }));
 
 /** Типы доп. теста для поиска в HollyHop: фактический тип (Final Test 1 → 4) и старые номера. */
@@ -98,7 +99,7 @@ exports.save = async (teacher, { key, groupId, date, topic, homework, ktpTopicId
   if (date > lessons.todayIso()) throw new AppError(422, 'lesson_in_future');
   const group = await lessons.groupForTeacher(teacher, groupId, date);
   if (!group) throw new AppError(403, 'forbidden');
-  const empty = wantsEmptyLesson(emptyRaw, group);
+  const empty = wantsEmptyLesson(emptyRaw, group, students);
 
   const roster = new Map((await hollihop.students(groupId)).map(s => [s.id, s.name]));
   // Пустой список учеников — только у группы без состава в HollyHop (Speaking club и т. п.): тогда пишется одна тема.
@@ -278,9 +279,11 @@ exports.edit = async (teacher, { editKey, groupId, date, topic, homework, ktpTop
   if (inFlight.has(row.idem_key)) throw new AppError(409, 'busy');
 
   const old = Submission.parse(row.payload);
-  // Пустым урок можно сделать и при исправлении — если он уже пустой или занятие индивидуальное.
-  const empty = emptyRaw === true && (old.emptyLesson || wantsEmptyLesson(true, await hollihop.groupById(groupId, date)));
   const oldById = new Map(old.students.map(s => [String(s.id), s]));
+  // Пустым урок можно сделать и при исправлении — если он уже пустой или занятие индивидуальное (все «Пропуск» — всегда пустой).
+  const merged = [...new Map([...old.students, ...students].map(s => [String(s.id), s])).values()];
+  const empty = (emptyRaw === true || allAbsent(merged))
+    && (!!old.emptyLesson || wantsEmptyLesson(emptyRaw, await hollihop.groupById(groupId, date), merged));
   // Состав: прежние ученики отметки + вся группа в HollyHop, включая выбывших (отметка может быть задним числом).
   const roster = new Map((await hollihop.allStudents(groupId)).map(s => [s.id, s.name]));
   for (const s of old.students) if (!roster.has(String(s.id))) roster.set(String(s.id), s.name || null);

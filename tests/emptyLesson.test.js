@@ -1,4 +1,4 @@
-// «Пустой урок» индива: ученик не пришёл и не предупредил — в HollyHop пропуск без теста, урок засчитывается на 50 %.
+// «Пустой урок» индива: ученик не пришёл — в HollyHop пропуск без теста, урок засчитывается на 50 %.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
@@ -85,4 +85,39 @@ test('по одобренному исправлению обычную отме
   const [{ n }] = (await h.db.query('SELECT COUNT(*) n FROM hh_cleanup'))[0];
   assert.equal(Number(n), list.length);                          // записанные ежедневные тесты удалить в HollyHop вручную
   assert.equal(await lessonsCounted(), 1);
+});
+
+test('индив с пропуском без признака emptyLesson — всё равно пустой урок: без темы и ДЗ, 50 %', async () => {
+  individual(9003);
+  const list = (await roster('9003')).map(s => ({ id: s.id, status: 'absent' }));
+  const res = await save('9003', list);
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.equal((await view('9003')).json.submitted.payload.emptyLesson, true);
+  assert.equal(await lessonsCounted(), 1);
+});
+
+test('обычная группа, где не пришёл никто: ДЗ нужно, урок считается целиком', async () => {
+  const list = (await roster('9003')).map(s => ({ id: s.id, status: 'absent' }));
+  assert.equal((await save('9003', list)).json.error, 'homework_required');
+  assert.equal((await save('9003', list, { topic: 'Unit 1', homework: 'Ex. 1' })).status, 200);
+  assert.equal((await view('9003')).json.submitted.payload.emptyLesson, undefined);
+  assert.equal(await lessonsCounted(), 2);
+});
+
+test('исправление без признака: «Пропуск» у индива делает урок пустым, «Был» — снова обычным', async () => {
+  individual(9003);
+  const list = (await roster('9003')).map(s => ({ id: s.id, status: 'present', skills: DAILY }));
+  assert.equal((await save('9003', list, { topic: 'Unit 1', homework: 'Ex. 1' })).status, 200);
+  const edit = async (students, extra) => {
+    assert.equal((await api.request('POST', '/api/lessons/edit-request', { tg: TG, body: { groupId: '9003', date: h.WED, reason: 'Исправить посещаемость' } })).status, 200);
+    const { requests } = (await api.request('GET', '/admin-api/edit-requests?status=', { admin: true })).json;
+    await api.request('POST', `/admin-api/edit-requests/${requests.find(r => r.status === 'pending').id}/approve`, { admin: true, body: { note: 'ок' } });
+    const res = await api.request('POST', '/api/lessons/edit', { tg: TG, body: { editKey: h.uuid(), groupId: '9003', date: h.WED, students, ...extra } });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+  };
+  await edit(list.map(s => ({ id: s.id, status: 'absent' })), { topic: '', homework: '' });
+  assert.equal(await lessonsCounted(), 1);
+  await edit(list, { topic: 'Unit 1', homework: 'Ex. 1' });
+  assert.equal((await view('9003')).json.submitted.payload.emptyLesson, undefined);
+  assert.equal(await lessonsCounted(), 2);
 });
